@@ -26,8 +26,9 @@ def snapkv_indices(q, k, keep: int, pool: int = 7, sink: int = 4) -> torch.Tenso
     g = Hq // Hkv
     kk = k.float().repeat_interleave(g, dim=1)
     logits = q @ kk.transpose(-1, -2) / math.sqrt(q.shape[-1])            # [1,Hq,Tq,T]
-    pos_q = torch.arange(T - Tq, T).view(Tq, 1)
-    mask = torch.arange(T).view(1, T) > pos_q
+    dev = q.device
+    pos_q = torch.arange(T - Tq, T, device=dev).view(Tq, 1)
+    mask = torch.arange(T, device=dev).view(1, T) > pos_q
     p = torch.softmax(logits.masked_fill(mask, float("-inf")), dim=-1)
     score = p.sum(dim=2).view(1, Hkv, g, T).sum(dim=2)[0]                  # [Hkv, T]
     if pool > 1:

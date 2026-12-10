@@ -5,3 +5,4 @@ experiments/results/*
 !experiments/results/.gitkeep
 datasets/**/*.pt
 datasets/external/
+methods/upstream/*/

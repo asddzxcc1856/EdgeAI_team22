@@ -30,3 +30,14 @@ def test_registry_methods_roundtrip(name):
         assert torch.isfinite(rk.float()).all()
     if name == "identity" or name == "kivi_b8":
         assert (out[0][0].float() - s.kv[0][0].float()).abs().max() < 0.1
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="no CUDA")
+@pytest.mark.parametrize("name", [n for n in CONFIGS])
+def test_registry_methods_on_cuda(name):
+    spec = build_specs(1, seq_lens=[300], scenarios=["gaussian"], num_layers=36)[0]
+    s = generate_sample(spec, layers=[0, 1], device="cuda")
+    c = get(name)(None, None)
+    out = c.decompress(c.compress(s.kv, s.queries, s.info))
+    for (k, v), (rk, rv) in zip(s.kv, out):
+        assert rk.shape == k.shape and rk.device.type == "cuda" and torch.isfinite(rk.float()).all()
