@@ -1,0 +1,1 @@
+--method methods/oracle__v4/compress.py --data data/dev.jsonl --out results/oracle__v4_diag.jsonl --overwrite --ids ruler8192_qa_1_1919,lb_2wikimqa_e_210,ruler16384_niah_single_1_473,ruler8192_niah_multikey_2_614,ruler16384_fwe_1475,ruler4096_niah_multikey_3_5986

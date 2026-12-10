@@ -83,3 +83,16 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
 - ~25% of samples (long 90–128-token outputs: multiquery / multivalue / VT) don't verify exactly; they take ~88% of bytes at the cap.
 - Time: max 43–53 s/sample on 3090/4090 (limit 60 s on a 5090) → reduce `TIME_BUDGET` to 20 s.
 - Packaged `submissions/sub1_oracle_v4_cap40/compress.py` (passes upload checks).
+
+### 12-11 06:20 — Cap / time trade-off (v4 vs v5) → choose safe settings (v8)
+| variant | dev ratio | dev perf | dev_ap ratio | dev_ap perf |
+|---|---|---|---|---|
+| v4 cap 40, budget 30 s | 188× | 99.5 | 318× | 98.5 |
+| v5a cap 80, budget 20 s | 329× | **94.6** ❌ | 600× | 98.5 |
+| v5b cap 80, verify only 64 tokens (partial) | 468× | 100 | 926× | 97.7 |
+- All v5a losses are CWE (count the most common words over the *whole* context) in the verbose no-answer-prefix format:
+  aggregation tasks can't be served by a sparse cache, and at cap 80 the fallback is too sparse.
+- Decision (performance ≥ 95 is the hard constraint; hidden-set format unknown): **v8** = cap 40 with densest-candidate
+  fallback, 20 s verification budget, and a **logit-margin safety check** (a candidate only counts as verified if, at every
+  step, the reference token beats the runner-up by ≥ min(1.0, 0.5 × the uncompressed margin)) so that small numerical
+  differences in the grader's attention kernels can't flip tokens.

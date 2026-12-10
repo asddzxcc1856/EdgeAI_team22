@@ -1,0 +1,1 @@
+--method methods/oracle/compress.py --data data/dev.jsonl --out results/oracle_smoke.jsonl --limit 6 --overwrite

@@ -27,6 +27,9 @@ THRS = [0.2, 0.1, 0.05, 0.03, 0.02, 0.01, 0.005, 0.002, 0.001, 0.0005, 0.0002]  
 CHEAP_BITS = [(2, 2), (3, 3), (2, 3), (3, 2), (2, 4), (4, 2), (3, 4), (4, 3)]  # tried after a 4/4 pass
 CHEAP_DENSER = 2   # also try cheaper bits on up to this many denser thr levels
 COMP_ORDER = (True, False)  # try with compensation token first, then without
+MARGIN = 0.0       # >0: accept a candidate only if every step's logit margin >= min(MARGIN, MARGIN_REL * oracle margin)
+MARGIN_REL = 0.5
+FALLBACK_PICK = "match"  # unverified samples: "match" (longest reproduced prefix) | "dense" (densest under cap)
 CAP_RATIO = 0      # if >0: never spend more than orig/CAP_RATIO bytes on a sample (best unverified candidate instead)
 CRITS = ("tau", "thr")
 BITS = [(2, 2), (4, 4)]
@@ -197,7 +200,7 @@ class KVCompressor:
 
     # ------------------------------------------------------------------ decoding
     @torch.no_grad()
-    def _decode(self, layers, first_tok, start_pos, n_steps, record=None, ref=None):
+    def _decode(self, layers, first_tok, start_pos, n_steps, record=None, ref=None, margins=None):
         """Greedy decode on top of per-layer prompt caches; returns the n_steps produced tokens.
 
         layers: list of (K [1,8,L,128] bf16, V, mask [1,8,L] or None). Feeds first_tok at start_pos, then the
@@ -271,7 +274,13 @@ class KVCompressor:
                 o = o.transpose(1, 2).reshape(1, 1, N_Q * HD)
                 h = res + att.o_proj(o)
                 h = h + layer.mlp(layer.post_attention_layernorm(h))
-            tok = int(self.model.lm_head(mdl.norm(h))[0, -1].argmax())
+            logits = self.model.lm_head(mdl.norm(h))[0, -1].float()
+            tok = int(logits.argmax())
+            if margins is not None:
+                tgt = ref[t] if (ref is not None and t < len(ref)) else tok
+                lt = logits[tgt].clone()
+                logits[tgt] = float("-inf")
+                margins.append(float(lt - logits.max()))
             out.append(tok)
             if ref is not None and (t >= len(ref) or tok != ref[t]):
                 break
@@ -333,8 +342,9 @@ class KVCompressor:
             torch.maximum(smax[li], p, out=smax[li])
             Qs[li].append(q.float())
 
+        omarg = []
         oracle = [] if first_tok in EOS else self._decode([(k, v, None) for k, v in kv], first_tok, S, GEN_MAX,
-                                                          record=rec)
+                                                          record=rec, margins=omarg)
         t_oracle = time.time() - t0
         # C: candidates
         forced = torch.zeros(S, dtype=torch.bool, device=dev)
@@ -381,8 +391,15 @@ class KVCompressor:
         def ok(key):
             if key not in tested:
                 c = make(*key)
-                got = self._decode(_unpack(c), first_tok, S, len(ref), ref=ref)
-                tested[key] = (got == ref, c)
+                cm = []
+                got = self._decode(_unpack(c), first_tok, S, len(ref), ref=ref, margins=cm)
+                m = 0
+                while m < min(len(got), len(ref)) and got[m] == ref[m]:
+                    m += 1
+                good = got == ref
+                if good and MARGIN > 0:
+                    good = all(c_ >= min(MARGIN, MARGIN_REL * o_) for c_, o_ in zip(cm, omarg))
+                tested[key] = (good, c, m)
             return tested[key][0]
 
         def timeout():
@@ -415,13 +432,17 @@ class KVCompressor:
                     break
         verified = best is not None
         if best is None:
-            # best effort under the cap: densest 4/4 thr candidate with compensation that fits
-            fitting = [(est_bytes(t, 4, 4, True), (t, 4, 4, True)) for t in thrs if est_bytes(t, 4, 4, True) <= cap]
-            best = max(fitting)[1] if fitting else (thrs[0], 2, 2, True)
             if CAP_RATIO <= 0:
                 best = (min(THRS), 16, 16, True)
+            elif FALLBACK_PICK == "match" and tested:
+                # best effort: the tried candidate (under the cap) that reproduced the longest prefix; ties -> denser
+                best = max(tested, key=lambda k: (tested[k][2], est_bytes(*k)))
+            else:
+                fitting = [(est_bytes(t, 4, 4, True), (t, 4, 4, True)) for t in thrs if est_bytes(t, 4, 4, True) <= cap]
+                best = max(fitting)[1] if fitting else (thrs[0], 2, 2, True)
         self.last_stats = dict(t_oracle=round(t_oracle, 2), t_total=round(time.time() - t0, 2), n_oracle=len(oracle),
-                               choice=list(best), verified=verified, n_tries=len(tested), est_bytes=est_bytes(*best))
+                               choice=list(best), verified=verified, n_tries=len(tested), est_bytes=est_bytes(*best),
+                               match=tested[best][2] if best in tested else None)
         return tested[best][1] if best in tested else make(*best)
 
     # ------------------------------------------------------------------ decompress

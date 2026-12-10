@@ -1,0 +1,1 @@
+--method methods/oracle__v4c40/compress.py --data data/dev_ap.jsonl --out results/oracle__v4c40_dev_ap.jsonl

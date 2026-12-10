@@ -1,0 +1,1 @@
+--method methods/oracle__v8/compress.py --data data/test_ap.jsonl --out results/oracle__v8_test_ap.jsonl
