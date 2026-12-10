@@ -870,7 +870,7 @@ scripts/test_method.sh submissions/<你的方法名>/compress.py --name <你的�
 #   --isolate     用 bubblewrap 沙箱跑你的程式（Linux，選用）
 ```
 它會依序做：**(1) 比賽規則 lint**（import 白名單、介面）→ **(2) 合成資料 smoke test**（含獨立 process decompress）→
-**(3) 真實 Qwen3-8B 基準**（目前為 RULER、4096、每任務 1 題共 13 題；定義在 `framework/submission/benchmark_config.py`），
+**(3) 真實 Qwen3-8B 基準**（目前為 RULER、4096、每任務 1 題共 13 題、生成上限 64 tokens；定義在 `framework/submission/benchmark_config.py`），
 輸出 CR、Performance、是否合格（≥95）、Attention 誤差、最大端到端時間，並寫入 `leaderboard/local_<name>.json`。
 已有的內建方法可用 `python submissions/build_submission.py <registry名稱>` 打包成單檔 `compress.py` 當範例。
 

@@ -23,11 +23,11 @@ from framework.evaluation.generation import answer_agreement, logits_divergence,
 BASELINE_CACHE = ROOT / "datasets" / "baseline_cache"
 
 
-def live_sample(model, tok, item, default_new_tokens):
+def live_sample(model, tok, item, default_new_tokens, cap=None):
     """Prefill on the fly (no KV on disk) + cached uncompressed baseline answer for this item."""
     ids = kv_loader.build_input_ids(tok, item["prompt"])
     d = kv_loader.collect_kv(model, ids, 64)
-    mnt = item.get("max_new_tokens", default_new_tokens)
+    mnt = min(item.get("max_new_tokens", default_new_tokens), cap or 10 ** 9)
     cache = BASELINE_CACHE / f"{item['id']}-{mnt}.pt"
     if cache.exists():
         b = torch.load(cache, weights_only=False)
@@ -55,6 +55,7 @@ def main():
     ap.add_argument("--max-gpu-gib", type=float, default=None)
     ap.add_argument("--max-new-tokens", type=int, default=32)
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--cap-new-tokens", type=int, default=None, help="upper bound on generated tokens for every item (shared benchmark setting)")
     ap.add_argument("--tag", default="")
     ap.add_argument("--isolate", action="store_true", help="sandbox compress+decompress (untrusted uploads)")
     a = ap.parse_args()
@@ -66,14 +67,14 @@ def main():
         kw = dict(per_task=a.per_task, seed=a.seed, tasks=a.tasks, tok=tok)
         items = (dataset_adapters.ruler_items(lengths=a.lengths, **kw) if a.source == "ruler"
                  else dataset_adapters.longbench_items(**kw))[: a.limit]
-        samples = (live_sample(model, tok, it, a.max_new_tokens) for it in items)
+        samples = (live_sample(model, tok, it, min(a.max_new_tokens, a.cap_new_tokens or 10 ** 9), a.cap_new_tokens) for it in items)
     exps = {m: Experiment(f"{a.tag}{m.split(':')[-1] if m.startswith('registry:') else Path(m).stem}",
                           dict(vars(a), method=m, dataset=a.source if a.source != "files" else a.split,
                                level="real-model (local; NOT official)"))
             for m in a.methods}
     for d in samples:
         info, item = d["info"], d["item"]
-        mnt = item.get("max_new_tokens", a.max_new_tokens)
+        mnt = min(item.get("max_new_tokens", a.max_new_tokens), a.cap_new_tokens or 10 ** 9)
         match = item.get("match", "all")
         dev = a.device
         kv = [(k.to(dev), v.to(dev)) for k, v in d["kv"]]
