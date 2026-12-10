@@ -212,5 +212,14 @@ def make_compressor(cfg: dict):
 _Impl = make_compressor({'group': 32, 'k_bits': 2, 'rank': 4, 'residual': 64, 'v_bits': 2})
 
 
-class KVCompressor(_Impl):
-    """Competition entry point (static top-level class)."""
+class KVCompressor:
+    query_window = 64
+
+    def __init__(self, model=None, tokenizer=None):
+        self._impl = _Impl(model, tokenizer)
+
+    def compress(self, kv, queries, info):
+        return self._impl.compress(kv, queries, info)
+
+    def decompress(self, compressed):
+        return self._impl.decompress(compressed)

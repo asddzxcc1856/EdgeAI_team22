@@ -37,7 +37,15 @@ def build(name, out_dir):
         _body("kvcodec", [(r"\bQ\.", ""), (r"def encode\(", "def kv_encode("), (r"def decode\(", "def kv_decode(")]),
         _body("evict", []),
         _body("compressor", [(r"kvcodec\.encode", "kv_encode"), (r"kvcodec\.decode", "kv_decode"), (r"\bevict\.", "")]),
-        f"\n\n_Impl = make_compressor({pprint.pformat(cfg)})\n\n\nclass KVCompressor(_Impl):\n    \"\"\"Competition entry point (static top-level class).\"\"\"\n",
+        f"\n\n_Impl = make_compressor({pprint.pformat(cfg)})\n\n\n"
+        "class KVCompressor:\n"
+        "    query_window = 64\n\n"
+        "    def __init__(self, model=None, tokenizer=None):\n"
+        "        self._impl = _Impl(model, tokenizer)\n\n"
+        "    def compress(self, kv, queries, info):\n"
+        "        return self._impl.compress(kv, queries, info)\n\n"
+        "    def decompress(self, compressed):\n"
+        "        return self._impl.decompress(compressed)\n",
     ]
     out = Path(out_dir) / "compress.py"
     out.parent.mkdir(parents=True, exist_ok=True)
