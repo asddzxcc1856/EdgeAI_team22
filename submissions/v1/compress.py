@@ -209,9 +209,13 @@ def make_compressor(cfg: dict):
 
 
 
-KVCompressor = make_compressor({'group': 32,
+_Impl = make_compressor({'group': 32,
  'k_bits': 2,
  'ratio': 0.6,
  'residual': 64,
  'select': 'snapkv',
  'v_bits': 2})
+
+
+class KVCompressor(_Impl):
+    """Competition entry point (static top-level class)."""
