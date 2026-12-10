@@ -7,3 +7,4 @@ datasets/**/*.pt
 submissions/inbox/
 submissions/tokens.json
 submissions/leaderboard.json
+datasets/external/

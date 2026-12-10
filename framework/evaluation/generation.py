@@ -10,12 +10,15 @@ from __future__ import annotations
 import torch
 
 
-def score_answer(prediction: str, references) -> float:
+def score_answer(prediction: str, references, match: str = "all") -> float:
+    """match="all": fraction of references contained (RULER string_match_all);
+    match="part": 1.0 if any reference is contained (string_match_part, for QA)."""
     refs = [references] if isinstance(references, str) else list(references)
     if not refs:
         return 0.0
     p = prediction.lower()
-    return sum(1 for r in refs if r.lower() in p) / len(refs)
+    hits = [r.lower() in p for r in refs]
+    return float(any(hits)) if match == "part" else sum(hits) / len(refs)
 
 
 def official_performance(compressed_scores, baseline_scores) -> float:
