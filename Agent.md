@@ -1,0 +1,820 @@
+# Agent.md — KV Cache Compression Research & Evaluation Framework
+
+## 1. Project Overview
+
+### Competition
+
+**KV Cache Compression Hackathon**
+
+- Model: Qwen3-8B
+- Competition period: 2026/12/11 – 2026/12/13
+- Evaluation GPU: NVIDIA RTX 5090 (32 GB)
+- Model precision: BF16
+- Framework: PyTorch 2.11.0+cu128
+- Python: 3.13.5
+- Context length: 4K–16K tokens
+
+### Project Objective
+
+Develop a reproducible research and evaluation environment for KV Cache compression.
+
+The project has two independent responsibilities:
+
+1. Establish a comprehensive local evaluation framework.
+2. Implement and reproduce state-of-the-art methods based on a separately maintained literature list.
+
+The project must not assume or prescribe any particular compression algorithm in advance.
+
+All algorithms must be implemented based on their original papers, official implementations, or clearly documented faithful reproductions.
+
+### Overall Research Goal
+
+Identify which existing methods can achieve the best trade-off between:
+
+- KV Cache compression ratio.
+- Language model answer performance.
+- Numerical reconstruction quality.
+- Computational efficiency.
+- Robustness across different input conditions.
+
+The final objective is to identify the best-performing methods under the actual competition evaluation protocol.
+
+---
+
+## 2. Project Architecture
+
+The project must separate the evaluation infrastructure from individual algorithm implementations.
+
+```text
+kv-compression-research/
+│
+├── Agent.md
+├── compress.py
+├── assets.pt
+│
+├── framework/
+│   ├── data_generator/
+│   │   ├── generator.py
+│   │   ├── distributions.py
+│   │   ├── scenarios.py
+│   │   └── edge_cases.py
+│   │
+│   ├── data_loader/
+│   │   ├── prompt_loader.py
+│   │   ├── kv_loader.py
+│   │   └── dataset_manager.py
+│   │
+│   ├── evaluation/
+│   │   ├── compression.py
+│   │   ├── reconstruction.py
+│   │   ├── numerical.py
+│   │   ├── generation.py
+│   │   ├── serialization.py
+│   │   ├── runtime.py
+│   │   └── robustness.py
+│   │
+│   ├── benchmark/
+│   │   ├── benchmark_runner.py
+│   │   ├── experiment_manager.py
+│   │   └── report_generator.py
+│   │
+│   └── visualization/
+│       ├── plots.py
+│       └── dashboards.py
+│
+├── methods/
+│   ├── registry.py
+│   ├── adapters/
+│   └── implementations/
+│
+├── literature/
+│   ├── README.md
+│   ├── papers/
+│   └── reproduction_status.md
+│
+├── datasets/
+│   ├── synthetic/
+│   ├── calibration/
+│   ├── validation/
+│   └── test/
+│
+├── experiments/
+│   ├── configs/
+│   ├── results/
+│   ├── logs/
+│   └── reports/
+│
+├── tests/
+│   ├── test_shapes.py
+│   ├── test_edge_cases.py
+│   ├── test_serialization.py
+│   ├── test_process_isolation.py
+│   └── test_runtime.py
+│
+└── submissions/
+    ├── baseline/
+    └── best/
+```
+
+The directory structure can be adjusted when necessary, but the separation between framework, methods, literature, and experiments must be preserved.
+
+---
+
+## 3. Research Workflow
+
+The entire project follows this workflow:
+
+```text
+Literature Collection
+        |
+        v
+Paper Understanding
+        |
+        v
+Official Repository Inspection
+        |
+        v
+Clone / Reproduction
+        |
+        v
+Method Adapter
+        |
+        v
+Local Evaluation Framework
+        |
+        v
+Correctness Validation
+        |
+        v
+Synthetic Benchmark
+        |
+        v
+Real Qwen3-8B Evaluation
+        |
+        v
+End-to-End Generation Evaluation
+        |
+        v
+Performance Comparison
+        |
+        v
+Reproduction Report
+```
+
+### Important Principles
+
+- Do not implement an algorithm based on its name alone.
+- Read the original paper before implementation.
+- Inspect the official repository when available.
+- Follow the original experimental configuration as closely as possible.
+- Document every deviation from the original implementation.
+- Use the same evaluation framework for all methods.
+- Never invent experimental results.
+- Preserve the original implementation and experimental configuration.
+
+The literature list will be maintained separately and supplied to the agent when ready.
+
+The agent must not independently decide which compression techniques to implement before receiving the designated literature list.
+
+---
+
+## 4. Phase I — Build the Evaluation Framework
+
+This is the first development priority.
+
+Before implementing individual research methods, establish a complete testing environment.
+
+### 4.1 Synthetic KV Data Generator
+
+Develop a generator capable of creating large numbers of KV Cache test samples.
+
+The generator must support the structural properties of Qwen3-8B.
+
+| Property           | Value   |
+| ------------------ | ------- |
+| Transformer Layers | 36      |
+| Attention Heads    | 32      |
+| KV Heads           | 8       |
+| Head Dimension     | 128     |
+| Hidden Dimension   | 4096    |
+| Data Type          | BF16    |
+| Context Length     | 4K–16K |
+
+Each generated sample must contain:
+
+- Key tensors.
+- Value tensors.
+- Query tensors.
+- Context length metadata.
+- Layer information.
+- Head information.
+- Reproducible random seed.
+
+### 4.2 Data Generation Conditions
+
+The framework should support configurable data distributions and structural properties.
+
+Requirements:
+
+- Normal numerical distributions.
+- Non-uniform distributions.
+- Heavy-tailed distributions.
+- Sparse distributions.
+- Correlated numerical structures.
+- Different numerical scales.
+- Outlier injection.
+- Layer-dependent distributions.
+- Head-dependent distributions.
+
+These are synthetic testing conditions, not assumptions about the actual distribution of Qwen3-8B KV Cache.
+
+The generator must support:
+
+- Configurable sample count.
+- Configurable sequence length.
+- Configurable random seed.
+- Configurable numerical distribution.
+- Configurable layer/head properties.
+- Batch generation.
+- Dataset serialization and loading.
+
+### 4.3 Large-Scale Testing
+
+The initial target is:
+
+- 10,000 synthetic test cases.
+- Expandable to 100,000 cases.
+- Reproducible test generation.
+- Automated result collection.
+
+The framework should avoid generating all large GPU tensors simultaneously.
+
+Use batch generation and controlled memory management.
+
+---
+
+## 5. Phase II — Edge Case and Boundary Testing
+
+Develop a dedicated test suite independent of individual methods.
+
+### Sequence Length
+
+Test:
+
+- Minimum supported sequence length.
+- Short sequences.
+- Query window boundaries.
+- 4K context.
+- Intermediate context lengths.
+- 16K context.
+- Maximum supported context length.
+
+### Numerical Conditions
+
+Test:
+
+- All-zero tensors.
+- Constant-value tensors.
+- Very small values.
+- Large magnitude values.
+- Outliers.
+- Different numerical scales.
+- NaN and Inf handling.
+
+### Structural Conditions
+
+Test:
+
+- Different layer configurations.
+- Different head configurations.
+- Different retained lengths.
+- Empty or minimal valid selections.
+- Unequal head lengths.
+- Mask correctness.
+- Padding correctness.
+
+### Serialization Conditions
+
+Test:
+
+- torch.save.
+- torch.load.
+- CPU serialization.
+- CUDA restoration.
+- Separate process execution.
+- Reconstructed tensor shapes.
+- Reconstructed tensor data types.
+
+Every test must have a clear expected outcome.
+
+A failed test must report:
+
+- Test case ID.
+- Random seed.
+- Input configuration.
+- Expected result.
+- Actual result.
+- Failure category.
+
+---
+
+## 6. Phase III — Standardized Evaluation Metrics
+
+All methods must use the same evaluation implementation.
+
+### 6.1 Compression Ratio
+
+Follow the official competition definition:
+
+Compression Ratio =
+
+Sum of Original KV Cache Bytes / Sum of Serialized Compressed Object Bytes
+
+Important:
+
+- Measure actual serialized object size.
+- Include metadata and auxiliary tensors.
+- Do not estimate compression ratio from theoretical bit width.
+- Use the same serialization process as the competition.
+- Account for tensor copies during serialization.
+
+### 6.2 Reconstruction Quality
+
+Record:
+
+- Mean Squared Error.
+- Mean Absolute Error.
+- Relative Reconstruction Error.
+- Maximum Absolute Error.
+- Cosine Similarity.
+- Per-layer Reconstruction Error.
+- Per-head Reconstruction Error.
+
+These metrics are diagnostic measurements and must not be treated as direct substitutes for language model performance.
+
+### 6.3 Model Output Quality
+
+Evaluate the original and reconstructed KV Cache under identical generation settings.
+
+Record:
+
+- Generated answer.
+- Answer correctness.
+- Exact-match score.
+- Original versus compressed answer agreement.
+- Logits difference.
+- Output distribution divergence.
+
+### 6.4 Runtime and Resource Usage
+
+Record:
+
+- Compression runtime.
+- Decompression runtime.
+- Serialization runtime.
+- End-to-end runtime.
+- Peak GPU memory.
+- CPU memory usage.
+- Serialized object size.
+
+All timing measurements must clearly identify which stages are included.
+
+---
+
+## 7. Phase IV — Real Qwen3-8B Calibration
+
+Synthetic experiments are necessary but cannot establish actual answer performance.
+
+The framework must support collecting real KV Cache data from Qwen3-8B.
+
+### Requirements
+
+1. Load the designated Qwen3-8B model.
+2. Load the corresponding tokenizer.
+3. Use the official competition chat template.
+4. Disable thinking mode.
+5. Generate real KV Cache.
+6. Save paired input and KV information.
+7. Record context length and sample metadata.
+8. Preserve reproducibility.
+
+### Dataset Categories
+
+Build a diverse calibration dataset covering:
+
+- Long-context question answering.
+- Information retrieval.
+- Multi-hop reasoning.
+- Long document understanding.
+- Summarization.
+- Instruction following.
+- Position-sensitive information retrieval.
+- Different context lengths.
+
+These categories are for evaluation coverage, not a replacement for the official hidden test distribution.
+
+### Dataset Separation
+
+Maintain separate datasets for:
+
+- Development.
+- Calibration.
+- Validation.
+- Final local test.
+
+Do not use final test results to repeatedly tune experimental configurations.
+
+Keep the original uncompressed model results as the reference baseline.
+
+---
+
+## 8. Phase V — Method Reproduction Infrastructure
+
+This phase begins after the literature list is supplied.
+
+The agent's responsibility is to reproduce designated methods, not invent a new method by default.
+
+### 8.1 Paper Inspection
+
+For each designated paper, inspect:
+
+- Research objective.
+- Main contribution.
+- Model architecture.
+- Input and output.
+- Algorithm description.
+- Mathematical formulation.
+- Training requirements.
+- Inference requirements.
+- Evaluation datasets.
+- Experimental configurations.
+- Reported results.
+- Limitations.
+
+### 8.2 Repository Inspection
+
+If an official repository exists:
+
+1. Clone the official repository.
+2. Record the repository URL.
+3. Record the exact commit hash.
+4. Inspect the implementation.
+5. Identify required dependencies.
+6. Identify model compatibility.
+7. Identify dataset requirements.
+8. Identify pretrained weights.
+9. Determine which components are reusable.
+10. Record any modifications.
+
+Do not silently replace the official implementation with an unrelated implementation.
+
+### 8.3 Reproduction Classification
+
+Every method must be classified as one of:
+
+| Classification            | Definition                                  |
+| ------------------------- | ------------------------------------------- |
+| Official Reproduction     | Official code and configuration reproduced  |
+| Faithful Reimplementation | Reimplemented based on the original paper   |
+| Adapted Implementation    | Modified to fit the competition interface   |
+| Partial Reproduction      | Only part of the original method reproduced |
+| Failed Reproduction       | Could not reproduce the intended behavior   |
+
+Clearly document any differences between the original research environment and the competition environment.
+
+### 8.4 Method Adapter
+
+Every method must integrate with a common interface.
+
+The evaluation framework should not depend on method-specific implementation details.
+
+Each implementation must provide:
+
+- Initialization.
+- Input validation.
+- Compression execution.
+- Decompression execution.
+- Output validation.
+- Runtime reporting.
+- Configuration management.
+
+The adapter should translate the method's original implementation into the competition interface without changing its underlying algorithm unnecessarily.
+
+### 8.5 Dependency Isolation
+
+Research repositories may require packages unavailable in the competition environment.
+
+Maintain two separate environments:
+
+**Research Environment**
+
+- Used for cloning and reproducing original implementations.
+- May use additional dependencies.
+- Used for reference experiments and comparisons.
+
+**Competition Environment**
+
+- Uses only the officially permitted packages.
+- Must satisfy all import restrictions.
+- Must execute offline.
+- Must produce the required `compress.py` and optional `assets.pt`.
+
+Any method intended for submission must be ported and independently validated in the competition environment.
+
+---
+
+## 9. Phase VI — Unified Benchmark
+
+All reproduced methods must go through the same benchmark runner.
+
+### Evaluation Protocol
+
+For each method:
+
+1. Load the same model checkpoint.
+2. Load the same tokenizer.
+3. Use the same input samples.
+4. Use the same context lengths.
+5. Apply the method.
+6. Serialize the compressed representation.
+7. Measure actual serialized bytes.
+8. Restore KV Cache in a separate process.
+9. Run identical greedy decoding.
+10. Evaluate the generated answers.
+11. Record resource usage.
+12. Generate a comparison report.
+
+### Fair Comparison Rules
+
+- Use identical input samples.
+- Use identical model weights.
+- Use identical generation settings.
+- Use identical answer evaluation rules.
+- Use identical serialization measurement.
+- Keep random seeds controlled.
+- Separate tuning data from final evaluation data.
+- Record all deviations.
+
+Methods must not receive additional information unavailable to other methods unless it is explicitly part of the original method and allowed by the competition interface.
+
+---
+
+## 10. Phase VII — Experiment Management
+
+Every experiment must be reproducible.
+
+Each experiment must record:
+
+| Field             | Description                       |
+| ----------------- | --------------------------------- |
+| Experiment ID     | Unique identifier                 |
+| Method            | Method name                       |
+| Paper             | Original paper reference          |
+| Repository        | Source repository                 |
+| Commit            | Exact commit hash                 |
+| Configuration     | Complete experiment configuration |
+| Model             | Model checkpoint                  |
+| Dataset           | Dataset version                   |
+| Seed              | Random seed                       |
+| Compression Ratio | Measured ratio                    |
+| Performance       | Measured performance              |
+| Runtime           | Execution time                    |
+| GPU Memory        | Peak memory                       |
+| Status            | Success / Failure                 |
+
+### Results Management
+
+Never overwrite previous experiment results.
+
+Every experiment should create an independent result record.
+
+Maintain:
+
+- Raw results.
+- Aggregated results.
+- Configuration files.
+- Execution logs.
+- Error reports.
+- Visualization outputs.
+
+---
+
+## 11. Competition Evaluation and Ranking
+
+The local framework must reproduce the official evaluation rules.
+
+### Official Performance
+
+Performance is calculated as:
+
+Performance =
+
+100 × Sum of Compressed Method Question Scores / Sum of Uncompressed Baseline Question Scores
+
+Each question receives a score between 0 and 1 based on case-insensitive string matching.
+
+### Ranking Rules
+
+1. Performance below 95 is not eligible for ranking.
+2. Eligible submissions are ranked by compression ratio.
+3. Compression ratio is compared to two decimal places.
+4. If compression ratios are equal, higher Performance ranks first.
+5. Each team is ranked using its best qualifying submission.
+6. General and resource-constrained groups participate in the same overall ranking.
+
+### Optimization Objective
+
+Maximize compression ratio subject to:
+
+- Performance >= 95.
+- Runtime <= 60 seconds per sample.
+- Serialized size <= 2× original KV Cache size.
+- assets.pt <= 100 MiB.
+- All interface and competition restrictions satisfied.
+
+The framework must distinguish between:
+
+- Local synthetic benchmark results.
+- Local real-model results.
+- Official leaderboard results.
+
+Never present local results as official competition results.
+
+---
+
+## 12. Final Deliverables
+
+The project should eventually produce the following deliverables.
+
+### A. Evaluation Infrastructure
+
+- Synthetic data generator.
+- Edge case test suite.
+- Real KV Cache collection pipeline.
+- Unified evaluation runner.
+- Serialization validation.
+- Performance evaluation.
+- Runtime and memory profiling.
+- Automated report generation.
+
+### B. Literature Reproduction
+
+For every designated paper:
+
+- Original paper reference.
+- Official repository reference.
+- Reproduction notes.
+- Source code.
+- Method adapter.
+- Experimental configuration.
+- Validation results.
+- Reproduction status.
+
+### C. Comparison Reports
+
+Generate standardized reports comparing all reproduced methods.
+
+Required outputs:
+
+- Compression ratio comparison.
+- Performance comparison.
+- Compression-performance Pareto frontier.
+- Reconstruction quality comparison.
+- Runtime comparison.
+- GPU memory comparison.
+- Context-length robustness.
+- Layer-wise and head-wise analysis where applicable.
+
+### D. Competition Submission
+
+- Valid compress.py.
+- Optional assets.pt.
+- Competition environment validation.
+- Serialization validation.
+- Process isolation validation.
+- Final submission record.
+
+---
+
+## 13. Agent Operating Rules
+
+### Rule 1 — Do Not Prescribe Algorithms
+
+Do not independently introduce or select compression algorithms before receiving the designated literature list.
+
+Do not assume a particular technique is the preferred solution.
+
+### Rule 2 — Framework First
+
+Prioritize the evaluation infrastructure before implementing individual methods.
+
+The framework should remain reusable as new papers are added.
+
+### Rule 3 — Reproduction Fidelity
+
+Follow the original paper and official implementation as closely as possible.
+
+Document all changes.
+
+Never describe an adapted implementation as an exact reproduction.
+
+### Rule 4 — Unified Evaluation
+
+All methods must be evaluated using the same standardized protocol.
+
+Do not create method-specific evaluation criteria that make comparisons unfair.
+
+### Rule 5 — No Fabricated Results
+
+All results must come from actual experiments.
+
+Clearly distinguish theoretical estimates, synthetic experiments, real-model experiments, and official competition results.
+
+### Rule 6 — Reproducibility
+
+Every experiment must have:
+
+- Fixed configuration.
+- Recorded random seed.
+- Versioned implementation.
+- Recorded model checkpoint.
+- Recorded dataset version.
+- Reproducible execution command.
+
+### Rule 7 — Competition Compliance
+
+Any method intended for submission must be validated against all competition rules.
+
+Research-environment compatibility does not imply competition-environment compatibility.
+
+### Rule 8 — Preserve Implementations
+
+Keep original cloned repositories separate from modified implementations.
+
+Do not overwrite upstream source code.
+
+Use version control and preserve the best validated submission.
+
+---
+
+## 14. Immediate Development Priorities
+
+The initial tasks are strictly limited to building the evaluation infrastructure.
+
+### Task 1: Project Initialization
+
+- Create the directory structure.
+- Establish environment configuration.
+- Establish experiment configuration format.
+- Establish logging and result storage.
+
+### Task 2: Synthetic Data Generator
+
+- Generate Qwen3-8B-shaped KV tensors.
+- Support configurable context lengths.
+- Support configurable numerical distributions.
+- Support reproducible random seeds.
+- Support large-scale batch generation.
+
+### Task 3: Evaluation Framework
+
+- Implement serialization measurement.
+- Implement tensor reconstruction measurements.
+- Implement output validation.
+- Implement runtime profiling.
+- Implement automated result aggregation.
+
+### Task 4: Real Model Integration
+
+- Load Qwen3-8B.
+- Collect real KV Cache.
+- Preserve baseline generation outputs.
+- Support independent compression and decompression processes.
+
+### Task 5: Framework Validation
+
+- Run edge case tests.
+- Run process isolation tests.
+- Validate serialization.
+- Validate output shapes.
+- Validate reproducibility.
+- Generate the first benchmark report.
+
+**Do not start implementing individual compression methods until the evaluation framework is sufficiently validated and the separate literature list has been provided.**
+
+---
+
+## 15. Project Success Criteria
+
+The project is considered ready for research implementation when:
+
+1. It can generate at least 10,000 reproducible synthetic test cases.
+2. It can validate the competition KV Cache interface.
+3. It can test serialization across independent processes.
+4. It can collect actual Qwen3-8B KV Cache.
+5. It can compare compressed and uncompressed generation.
+6. It can measure actual serialized compression ratios.
+7. It can automatically produce standardized experiment reports.
+8. It can integrate additional research methods without modifying the core evaluation framework.
+
+**Final Principle: Build the evaluation infrastructure first. Reproduce research methods second. Compare all methods under identical conditions. Select the best validated implementation based on actual experimental evidence.**
