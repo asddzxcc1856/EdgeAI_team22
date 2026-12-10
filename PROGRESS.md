@@ -60,3 +60,26 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
   pick the smallest one that reproduces the full-cache output token-for-token (binary search, time-boxed).
 - Performance is defined relative to the uncompressed output, so verified reproduction ⇒ that sample scores as baseline.
 - Only prompt K/V subsets are stored (no answer tokens), decompress() does not touch the model.
+
+### 12-11 04:45 — Diagnosis of verification failures (`methods/diag`)
+- Exact reproduction is **not monotone** in the kept set (θ=0.01 passes, θ=0.001 fails on the same sample) → candidates
+  must be tested independently (linear scan), not binary-searched.
+- Quantizing *all* tokens to 2-bit breaks every sample; full 4-bit breaks some; sparse sets at 3–4 bit are fine.
+- Failures come from diffuse attention mass in middle/late layers (densifying L18–23 or L24–35 fixes them; early layers don't).
+
+### 12-11 05:10 — v4: compensation token per head (`methods/oracle`, v4)
+- For every (layer, kv-head) one synthetic K/V pair stands in for all dropped tokens: V = attention-weighted mean of the dropped
+  values seen by the oracle queries, K = least-squares fit so that q·K ≈ logsumexp of the dropped logits. Costs 0.5 KB/head.
+- Candidate scan: θ from sparse to dense (with/without compensation, 4/4 bit), then cheaper bit-widths (2/3/4 mixed).
+  Unverified samples get the densest candidate under a size cap (`CAP_RATIO`), since one bloated sample ruins the pooled ratio.
+- Copy-free two-segment attention for the 16k oracle decode (fits 24 GB GPUs; less memory on the grader too).
+- Hard samples from the diagnosis now verify at **800×–7000×**.
+
+### 12-11 05:40 — v4 (cap 40) partial dev results  ✅ above target
+| set | n | ratio | rel. perf |
+|---|---|---|---|
+| dev | 40 | 176× | 99.1 |
+| dev_ap | 41 | 299× | 100.0 |
+- ~25% of samples (long 90–128-token outputs: multiquery / multivalue / VT) don't verify exactly; they take ~88% of bytes at the cap.
+- Time: max 43–53 s/sample on 3090/4090 (limit 60 s on a 5090) → reduce `TIME_BUDGET` to 20 s.
+- Packaged `submissions/sub1_oracle_v4_cap40/compress.py` (passes upload checks).
