@@ -187,6 +187,8 @@ def run(args, model=None, tok=None):
         rows = rows[: args.limit]
     if args.tasks:
         rows = [r for r in rows if any(t in r["task"] for t in args.tasks.split(","))]
+    if args.ids:
+        rows = [r for r in rows if r["id"] in set(args.ids.split(","))]
     done = set()
     if os.path.exists(args.out) and not args.overwrite:
         done = {json.loads(l)["id"] for l in open(args.out)}
@@ -260,6 +262,7 @@ def make_parser():
     ap.add_argument("--model", default=os.environ.get("QWEN_PATH", f"{ROOT}/models/Qwen3-8B"))
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--tasks", default="")
+    ap.add_argument("--ids", default="")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--first-token-from-prefill", action="store_true")
     return ap
