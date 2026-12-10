@@ -29,6 +29,8 @@ CONFIGS = {
     "snapkv_r50_kivi4":    dict(select="snapkv", ratio=0.50, **K(4)),
     "snapkv_r25_kivi4":    dict(select="snapkv", ratio=0.25, **K(4)),
     "snapkv_r50_kivi2":    dict(select="snapkv", ratio=0.50, **K(2)),
+    "snapkv_r40_kivi2":    dict(select="snapkv", ratio=0.40, **K(2)),
+    "snapkv_r60_kivi2":    dict(select="snapkv", ratio=0.60, **K(2)),
 }
 
 
@@ -42,11 +44,16 @@ def _official():
         "official_pyramidkv_r25":   lambda: kf.make_compressor("pyramidkv", 0.25),
         "official_snapkv_r50_kivi4": lambda: kf.make_compressor("snapkv", 0.50, 4, 4),
         "official_snapkv_r25_kivi4": lambda: kf.make_compressor("snapkv", 0.25, 4, 4),
+        "official_snapkv_r50_kivi2": lambda: kf.make_compressor("snapkv", 0.50, 2, 2),
+        "official_snapkv_r60_kivi2": lambda: kf.make_compressor("snapkv", 0.60, 2, 2),
+        "official_snapkv_r40_kivi2": lambda: kf.make_compressor("snapkv", 0.40, 2, 2),
+        "official_pyramidkv_r50_kivi2": lambda: kf.make_compressor("pyramidkv", 0.50, 2, 2),
     }
 
 
 OFFICIAL_NAMES = ["official_snapkv_r50", "official_snapkv_r25", "official_pyramidkv_r50", "official_pyramidkv_r25",
-                  "official_snapkv_r50_kivi4", "official_snapkv_r25_kivi4"]
+                  "official_snapkv_r50_kivi4", "official_snapkv_r25_kivi4", "official_snapkv_r50_kivi2",
+                  "official_snapkv_r60_kivi2", "official_snapkv_r40_kivi2", "official_pyramidkv_r50_kivi2"]
 
 
 def get(name: str):
