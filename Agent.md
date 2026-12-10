@@ -818,3 +818,27 @@ The project is considered ready for research implementation when:
 8. It can integrate additional research methods without modifying the core evaluation framework.
 
 **Final Principle: Build the evaluation infrastructure first. Reproduce research methods second. Compare all methods under identical conditions. Select the best validated implementation based on actual experimental evidence.**
+
+---
+
+## 16. 目錄職責分工
+
+- `Agent.md`：只負責規範研究流程、工程架構與評估標準。
+- `literature/`：放置另外整理的 SOTA 論文清單。
+- `methods/`：依照文獻逐一 Clone、Reproduce、Adapt。
+- `framework/`：所有方法共用，不能因為某個方法而更改評分標準。
+
+---
+
+## 17. 四層評估架構
+
+1. **Level 1 Tensor-level**(不需載入模型):shape/dtype、重建誤差、序列化大小、序列化來回、process isolation、edge cases。資料:synthetic KV。
+2. **Level 2 Attention-level**(真實 KV + Query):Attention Output MSE、Attention KL、cosine、layer/head/token-position 誤差。其中 O = softmax(QK^T/√d)V 與壓縮後 Ô 比較。資料:Qwen3-8B 真實 prefill KV。
+3. **Level 3 Model-level**(Qwen3-8B):perplexity、next-token accuracy、長上下文檢索、QA/摘要、推理、指令遵循。資料見 `literature/benchmarks.md`。
+4. **Level 4 Competition-level**:嚴格走 compress() → 序列化 → 獨立 process decompress() → 生成 → 官方 Performance;記錄 end-to-end 延遲。
+
+Synthetic KV 只用於 Level 1;其重建誤差不得推論模型品質。須另從 Qwen3-8B 蒐集真實 KV,比較合成與真實分布差異。
+
+每次實驗須記錄:`serialized_bytes`、`original_kv_bytes`、`compression_ratio`、`compress_latency`、`serialization_latency`、`decompress_latency`、`end_to_end_latency`、`generation_quality`、`official_performance`。
+
+文獻追蹤見 `literature/registry.md`(未驗證草稿);外部 benchmark 與競賽協定的差異見 `literature/benchmarks.md`。
