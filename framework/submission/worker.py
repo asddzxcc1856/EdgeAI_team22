@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 from framework.benchmark.experiment_manager import ROOT
+from framework.benchmark import sandbox
 from framework.benchmark.ranking import summarize
 from framework.submission import store
 
@@ -35,17 +36,19 @@ def _run(cmd, timeout, log: Path):
 def process_one(sid: str, max_gpu_gib=8.0, split="calibration", real_timeout=3600, smoke_timeout=900,
                 runner=_run) -> dict:
     d = store.INBOX / sid
+    if runner is _run and not sandbox.available():
+        return store.set_meta(sid, status="failed", note="sandbox (bwrap) unavailable: refusing to execute uploaded code")
     meta = store.set_meta(sid, status="running", started=time.time())
     py = str(d / "compress.py")
     # stage 1: synthetic smoke (CPU, small)
     rc = runner([PY, "-m", "framework.benchmark.benchmark_runner", "--method", py, "--n", "3", "--seq-lens", "512",
-                 "--layers", "0", "17", "35", "--name", f"smoke-{sid}"], smoke_timeout, d / "smoke.log")
+                 "--layers", "0", "17", "35", "--name", f"smoke-{sid}", "--isolate"], smoke_timeout, d / "smoke.log")
     smoke_txt = (d / "smoke.log").read_text() if (d / "smoke.log").exists() else ""
     if rc != 0 or "Failures" in smoke_txt:
         return store.set_meta(sid, status="failed", note="synthetic smoke test failed -- see smoke.log", finished=time.time())
     # stage 2: real-model benchmark
     rc = runner([PY, "-m", "framework.benchmark.real_runner", "--methods", py, "--split", split, "--device", "cpu",
-                 "--max-gpu-gib", str(max_gpu_gib), "--tag", f"sub-{sid}-"], real_timeout, d / "real.log")
+                 "--max-gpu-gib", str(max_gpu_gib), "--tag", f"sub-{sid}-", "--isolate"], real_timeout, d / "real.log")
     txt = (d / "real.log").read_text() if (d / "real.log").exists() else ""
     dirs = [l.strip() for l in txt.splitlines() if l.strip().startswith(str(ROOT / "experiments" / "results"))]
     if rc != 0 or not dirs:

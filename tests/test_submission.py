@@ -34,8 +34,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "BASE", tmp_path)
     monkeypatch.setattr(store, "INBOX", tmp_path / "inbox")
     monkeypatch.setattr(store, "LEADERBOARD", tmp_path / "lb.json")
-    monkeypatch.setattr(store, "TOKENS", tmp_path / "tokens.json")
-    (tmp_path / "tokens.json").write_text(json.dumps({"tok-alice": "alice"}))
+    monkeypatch.setattr(server, "_hits", server.defaultdict(server.deque))
     srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}", tmp_path
@@ -45,15 +44,42 @@ def env(tmp_path, monkeypatch):
 def test_upload_flow(env):
     url, tmp = env
     f = tmp / "compress.py"; f.write_text(GOOD)
-    assert client.submit(url, "bad-token", "m", f)["http"] == 401
     bad = tmp / "bad.py"; bad.write_text("import os\n" + GOOD)
-    r = client.submit(url, "tok-alice", "m", bad)
+    r = client.submit(url, "m", bad, author="alice")
     assert r["http"] == 400 and "not allowed" in r["error"]
-    r = client.submit(url, "tok-alice", "my method!", f)
+    r = client.submit(url, "my method!", f, author="alice")
     assert r["status"] == "queued" and r["member"] == "alice"
     assert (store.INBOX / r["id"] / "compress.py").exists()
     assert client.status(url, r["id"])["status"] == "queued"
     assert store.next_queued() == r["id"]
+
+
+def test_browser_multipart_upload_and_rate_limit(env, monkeypatch):
+    import urllib.request, urllib.error
+    url, tmp = env
+    boundary = "XBOUNDARY"
+    def body(src):
+        parts = [("name", None, b"web method"), ("author", None, b"bob"), ("compress", "compress.py", src.encode())]
+        out = b""
+        for n, fn, data in parts:
+            out += f"--{boundary}\r\nContent-Disposition: form-data; name=\"{n}\"" .encode()
+            out += (f"; filename=\"{fn}\"".encode() if fn else b"") + b"\r\n\r\n" + data + b"\r\n"
+        return out + f"--{boundary}--\r\n".encode()
+    def post(src):
+        req = urllib.request.Request(url + "/api/upload", data=body(src), method="POST",
+                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        try:
+            return json.load(urllib.request.urlopen(req)), 200
+        except urllib.error.HTTPError as e:
+            return json.loads(e.read()), e.code
+    r, code = post(GOOD)
+    assert code == 200 and r["member"] == "bob" and r["name"] == "web method"
+    assert "upload" in urllib.request.urlopen(url + "/").read().decode().lower()
+    r, code = post("import os\n" + GOOD)
+    assert code == 400
+    monkeypatch.setattr(server, "RATE_LIMIT", 2)
+    codes = [post(GOOD)[1] for _ in range(3)]
+    assert 429 in codes
 
 
 def test_zip_rejects_extra_and_traversal(env):
@@ -67,7 +93,7 @@ def test_zip_rejects_extra_and_traversal(env):
 def test_worker_pipeline_with_fake_runner(env):
     url, tmp = env
     f = tmp / "compress.py"; f.write_text(GOOD)
-    sid = client.submit(url, "tok-alice", "m", f)["id"]
+    sid = client.submit(url, "m", f, author="alice")["id"]
     res = tmp / "experiments_res"; res.mkdir()
 
     def fake_runner(cmd, timeout, log):
@@ -87,6 +113,6 @@ def test_worker_pipeline_with_fake_runner(env):
 def test_worker_marks_failed_smoke(env):
     url, tmp = env
     f = tmp / "compress.py"; f.write_text(GOOD)
-    sid = client.submit(url, "tok-alice", "m", f)["id"]
+    sid = client.submit(url, "m", f, author="alice")["id"]
     out = worker.process_one(sid, runner=lambda c, t, log: (log.write_text("x"), 1)[1])
     assert out["status"] == "failed" and "smoke" in out["note"]
