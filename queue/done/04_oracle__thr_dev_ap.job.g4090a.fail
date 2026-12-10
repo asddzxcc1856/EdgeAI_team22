@@ -1,1 +1,0 @@
---method methods/oracle__thr/compress.py --data data/dev_ap.jsonl --out results/oracle__thr_dev_ap.jsonl

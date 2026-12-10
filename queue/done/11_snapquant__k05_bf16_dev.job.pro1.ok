@@ -1,1 +1,0 @@
---method methods/snapquant__k05_bf16/compress.py --data data/dev.jsonl --out results/snapquant__k05_bf16_dev.jsonl

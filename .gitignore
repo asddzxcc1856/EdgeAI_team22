@@ -6,3 +6,4 @@ logs/
 !methods/**/assets.pt
 __pycache__/
 rules_readme.raw
+queue/

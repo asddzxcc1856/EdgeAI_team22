@@ -1,1 +1,0 @@
---method baseline --data data/test.jsonl --out results/baseline_test.jsonl
