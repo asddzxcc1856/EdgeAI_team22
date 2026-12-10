@@ -1,0 +1,8 @@
+.venv/
+models/
+data/
+logs/
+*.pt
+!methods/**/assets.pt
+__pycache__/
+rules_readme.raw
