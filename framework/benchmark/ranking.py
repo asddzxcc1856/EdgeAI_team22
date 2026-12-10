@@ -20,7 +20,9 @@ def summarize(d: Path) -> dict:
     ok = [r for r in rows if r["status"] == "success" and "score" in r]
     bad = len(rows) - len(ok)
     mean = lambda f: sum(f(r) for r in ok) / max(1, len(ok))
-    s = {"method": cfg["method"].replace("registry:", ""), "dir": d.name, "n": len(rows), "n_fail": bad}
+    bench = f"{cfg.get('source', 'files')}-L{'+'.join(map(str, cfg.get('lengths', [])))}-p{cfg.get('per_task', '')}-s{cfg.get('seed', '')}" \
+        if cfg.get("source", "files") != "files" else f"files-{cfg.get('split', '')}"
+    s = {"method": cfg["method"].replace("registry:", ""), "dir": d.name, "n": len(rows), "n_fail": bad, "bench": bench}
     if not ok:
         return dict(s, cr=float("nan"), perf=0.0, eligible=False)
     s.update(

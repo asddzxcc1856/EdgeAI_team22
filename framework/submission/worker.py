@@ -18,6 +18,7 @@ from framework.benchmark.experiment_manager import ROOT
 from framework.benchmark import sandbox
 from framework.benchmark.ranking import summarize
 from framework.submission import store
+from framework.submission.benchmark_config import runner_args
 
 PY = sys.executable
 
@@ -33,7 +34,7 @@ def _run(cmd, timeout, log: Path):
             return 124
 
 
-def process_one(sid: str, max_gpu_gib=8.0, split="calibration", real_timeout=3600, smoke_timeout=900,
+def process_one(sid: str, max_gpu_gib=8.0, real_timeout=3600, smoke_timeout=900,
                 runner=_run) -> dict:
     d = store.INBOX / sid
     if runner is _run and not sandbox.available():
@@ -47,7 +48,7 @@ def process_one(sid: str, max_gpu_gib=8.0, split="calibration", real_timeout=360
     if rc != 0 or "Failures" in smoke_txt:
         return store.set_meta(sid, status="failed", note="synthetic smoke test failed -- see smoke.log", finished=time.time())
     # stage 2: real-model benchmark
-    rc = runner([PY, "-m", "framework.benchmark.real_runner", "--methods", py, "--split", split, "--device", "cpu",
+    rc = runner([PY, "-m", "framework.benchmark.real_runner", "--methods", py, *runner_args(), "--device", "cpu",
                  "--max-gpu-gib", str(max_gpu_gib), "--tag", f"sub-{sid}-", "--isolate"], real_timeout, d / "real.log")
     txt = (d / "real.log").read_text() if (d / "real.log").exists() else ""
     dirs = [l.strip() for l in txt.splitlines() if l.strip().startswith(str(ROOT / "experiments" / "results"))]

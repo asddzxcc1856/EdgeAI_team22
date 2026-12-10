@@ -30,3 +30,15 @@ python -m framework.submission.worker --max-gpu-gib 8 # 另開終端機：逐一
 - 靜態白名單請依比賽實際允許的套件修改 `policy.ALLOWED_IMPORTS`。
 - `assets.pt` 與 `compress.py` 放在同一目錄；方法需以 `__file__` 同目錄路徑載入（比賽實際載入方式確認後再調整）。
 - worker 載入 Qwen3-8B 需要 GPU 記憶體，請勿與其他評估同時跑，必要時調低 `--max-gpu-gib`。
+
+## 你自己的結果也放上排行榜（與上傳者同榜排名）
+所有人（含你）必須在**同一個 benchmark** 上排名才公平。目前的 benchmark 定義在 `framework/submission/benchmark_config.py`
+（預設 RULER、4096、每任務 1 題、seed 0）；worker 對每份上傳都用這組設定跑。
+
+```bash
+# 你自己的方法用「同一組設定」跑完後，發布到排行榜：
+scripts/publish_results.sh --member host --glob 'experiments/results/*ruler4k-*'
+```
+- 只有 bench 與目前設定相同的紀錄會一起排名；其他 benchmark 的紀錄放在網頁下方「NOT comparable」折疊區。
+- 重複發布同一個實驗目錄只會取代舊紀錄。改 `benchmark_config.CURRENT` 會開啟新的排名，舊的仍保留可看。
+- 注意：上傳者在沙箱內跑（時間欄含 process 啟動與檔案搬移），你的本機結果不在沙箱內；**CR 與 Performance 可比，延遲欄不完全可比**。

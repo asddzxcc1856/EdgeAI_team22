@@ -103,7 +103,8 @@ def test_worker_pipeline_with_fake_runner(env):
         else:
             log.write_text("ok")
         return 0
-    worker.summarize = lambda d: dict(method="m", dir="x", n=3, n_fail=0, cr=4.0, perf=97.0, eligible=True)
+    from framework.submission.benchmark_config import bench_key
+    worker.summarize = lambda d: dict(method="m", dir="x", n=3, n_fail=0, cr=4.0, perf=97.0, eligible=True, bench=bench_key())
     out = worker.process_one(sid, runner=fake_runner)
     assert out["status"] == "done" and "CR=4.00" in out["note"]
     assert store.leaderboard()[0]["member"] == "alice"
@@ -116,3 +117,16 @@ def test_worker_marks_failed_smoke(env):
     sid = client.submit(url, "m", f, author="alice")["id"]
     out = worker.process_one(sid, runner=lambda c, t, log: (log.write_text("x"), 1)[1])
     assert out["status"] == "failed" and "smoke" in out["note"]
+
+
+def test_host_results_ranked_with_uploads_and_other_bench_separated(env):
+    from framework.submission.benchmark_config import bench_key
+    mk = lambda i, m, cr, perf, bench: dict(id=i, member=m, name=i, method=i, cr=cr, perf=perf, eligible=perf >= 95, n=13, bench=bench)
+    store.add_leaderboard(mk("host-kivi_b4", "host", 3.17, 99.0, bench_key()))
+    store.add_leaderboard(mk("alice-x", "alice", 5.5, 96.0, bench_key()))
+    store.add_leaderboard(mk("bob-y", "bob", 9.0, 80.0, bench_key()))
+    store.add_leaderboard(mk("old-z", "carol", 20.0, 99.0, "files-calibration"))
+    page = server._page()
+    assert page.index("alice-x") < page.index("host-kivi_b4")           # ranked by CR among eligible
+    assert page.index("bob-y") > page.index("host-kivi_b4")             # not eligible below
+    assert "NOT comparable" in page and page.index("old-z") > page.index("NOT comparable")
