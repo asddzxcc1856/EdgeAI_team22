@@ -24,3 +24,12 @@ infinigen	https://github.com/snu-comparch/infinigen	InfiniGen (arXiv 2406.19707)
 cachegen	https://github.com/UChi-JCL/CacheGen	CacheGen (arXiv 2310.07240)	HF papers API
 flexgen	https://github.com/FMInference/FlexGen	FlexGen (arXiv 2303.06865)	git ls-remote
 pitfalls-kv	https://github.com/Itisalex2/pitfalls-of-kv-cache-compression	The Pitfalls of KV Cache Compression (arXiv 2510.00231)	HF papers API
+kvarn	https://github.com/huawei-csl/KVarN	KVarN (arXiv 2606.03458, 2026)	HF papers API
+oscar	https://github.com/FutureMLS-Lab/OSCAR	OSCAR (arXiv 2605.17757, 2026)	HF papers API
+triattention	https://github.com/WeianMao/triattention	TriAttention (arXiv 2604.04921, 2026)	HF papers API
+restorekv	https://github.com/cvsp-lab/RestoreKV	RestoreKV (arXiv 2608.01247, 2026)	HF papers API
+beaconkv	https://github.com/aiha-lab/BeaconKV	BeaconKV (arXiv 2609.04971, 2026)	HF papers API
+blockgtq	https://github.com/JIA-Lab-research/blockgtq	RoPE-Aware Bit Allocation (arXiv 2606.24033, 2026)	HF papers API
+lowram	https://github.com/lowram-model/lowram	LowRAM (arXiv 2611.07025, 2026)	HF papers API
+trimkv	https://github.com/ngocbh/trimkv	TrimKV (arXiv 2605.09649, 2026)	HF papers API
+sealkv	https://github.com/Dao-AILab/sealkv-kv-quant-inference	SealKV (arXiv 2612.02036, 2026)	GitHub search (not linked from HF papers; verify against paper)

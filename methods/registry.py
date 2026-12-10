@@ -32,5 +32,24 @@ CONFIGS = {
 }
 
 
+# Official implementations (upstream code unmodified; see methods/adapters and literature/reproduction_status.md)
+def _official():
+    from methods.adapters import kvfactory as kf
+    return {
+        "official_snapkv_r50":      lambda: kf.make_compressor("snapkv", 0.50),
+        "official_snapkv_r25":      lambda: kf.make_compressor("snapkv", 0.25),
+        "official_pyramidkv_r50":   lambda: kf.make_compressor("pyramidkv", 0.50),
+        "official_pyramidkv_r25":   lambda: kf.make_compressor("pyramidkv", 0.25),
+        "official_snapkv_r50_kivi4": lambda: kf.make_compressor("snapkv", 0.50, 4, 4),
+        "official_snapkv_r25_kivi4": lambda: kf.make_compressor("snapkv", 0.25, 4, 4),
+    }
+
+
+OFFICIAL_NAMES = ["official_snapkv_r50", "official_snapkv_r25", "official_pyramidkv_r50", "official_pyramidkv_r25",
+                  "official_snapkv_r50_kivi4", "official_snapkv_r25_kivi4"]
+
+
 def get(name: str):
+    if name in OFFICIAL_NAMES:
+        return _official()[name]()
     return make_compressor(CONFIGS[name])
