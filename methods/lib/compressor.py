@@ -1,0 +1,64 @@
+"""Configurable KV compressor assembled from: optional token selection + KIVI-style quantisation
+(+ optional low-rank residual). One class, config -> behaviour, so every method flows through the
+same competition interface: KVCompressor(model, tokenizer).compress(kv, queries, info) / .decompress(obj)."""
+from __future__ import annotations
+
+import torch
+
+from . import evict, kvcodec
+
+
+def make_compressor(cfg: dict):
+    sel = cfg.get("select")              # None | "streaming" | "snapkv"
+    ratio = cfg.get("ratio", 1.0)        # fraction of tokens kept by selection
+    pyramid = cfg.get("pyramid", 0.0)    # layer-budget slope alpha (PyramidKV-style), 0 = uniform
+    kb, vb = cfg.get("k_bits", 16), cfg.get("v_bits", 16)
+    G, R = cfg.get("group", 32), cfg.get("residual", 0)
+    rank, key_mode = cfg.get("rank", 0), cfg.get("key_mode", "channel")
+
+    class KVCompressor:
+        config = dict(cfg)
+
+        def __init__(self, model=None, tokenizer=None):
+            pass
+
+        def _layer_ratio(self, l, L):
+            if not pyramid or L == 1:
+                return ratio
+            return min(1.0, max(0.02, ratio * (1 + pyramid * (1 - 2 * l / (L - 1)))))
+
+        def compress(self, kv, queries, info):
+            L, layers = len(kv), []
+            for l, (k, v) in enumerate(kv):
+                T = k.shape[2]
+                entry = {"T": T}
+                if sel:
+                    keep = max(1, int(round(T * self._layer_ratio(l, L))))
+                    if sel == "streaming":
+                        base = evict.streaming_indices(T, keep)
+                        idx = base.unsqueeze(0).expand(k.shape[1], -1).to(k.device)
+                        entry["span"] = (int(base[0]), keep)     # contiguous parts; idx rebuilt on decode
+                    else:
+                        idx = evict.snapkv_indices(queries[l], k, keep).to(k.device)
+                        entry["idx"] = idx.to(torch.int16)
+                    k, v = evict.gather(k, idx), evict.gather(v, idx)
+                entry["k"] = kvcodec.encode(k, "key", kb, G, R, rank, key_mode)
+                entry["v"] = kvcodec.encode(v, "value", vb, G, R, rank)
+                layers.append(entry)
+            return {"cfg": 1, "layers": layers, "H": kv[0][0].shape[1]}
+
+        def decompress(self, c):
+            out = []
+            for e in c["layers"]:
+                k, v = kvcodec.decode(e["k"]), kvcodec.decode(e["v"])
+                T = e["T"]
+                if sel:
+                    if "idx" in e:
+                        idx = e["idx"].long()
+                    else:
+                        idx = evict.streaming_indices(T, e["span"][1]).unsqueeze(0).expand(c["H"], -1).to(k.device)
+                    k, v = evict.scatter_zero(k, idx, T), evict.scatter_zero(v, idx, T)
+                out.append((k, v))
+            return out
+
+    return KVCompressor

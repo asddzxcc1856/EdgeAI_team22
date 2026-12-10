@@ -1,0 +1,49 @@
+"""Flatten a registry method into ONE self-contained compress.py (only `torch`, `math` imports).
+
+usage: python submissions/build_submission.py <registry-name> [out_dir]
+Writes <out_dir>/compress.py (required deliverable). assets.pt is OPTIONAL: these methods need no
+calibration data, so none is produced (a method that needs one must write it here, <= 100 MiB).
+"""
+import pprint
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from methods.registry import CONFIGS  # noqa: E402
+
+LIB = ROOT / "methods" / "lib"
+
+
+def _body(name, subs):
+    s = (LIB / f"{name}.py").read_text()
+    s = re.sub(r'^""".*?"""\n', "", s, count=1, flags=re.S)
+    s = re.sub(r"^from __future__.*\n", "", s, flags=re.M)
+    s = re.sub(r"^from \. import .*\n", "", s, flags=re.M)
+    s = s.replace("import torch\nimport torch.nn.functional as F\n", "").replace("import torch\n", "")
+    s = s.replace("import math\n", "")
+    for a, b in subs:
+        s = re.sub(a, b, s)
+    return s
+
+
+def build(name, out_dir):
+    cfg = CONFIGS[name]
+    parts = [
+        f'"""Auto-generated from methods/registry.py::{name}. Do not edit; rebuild with build_submission.py."""\n'
+        "import math\n\nimport torch\nimport torch.nn.functional as F\n\n",
+        _body("quant", []),
+        _body("kvcodec", [(r"\bQ\.", ""), (r"def encode\(", "def kv_encode("), (r"def decode\(", "def kv_decode(")]),
+        _body("evict", []),
+        _body("compressor", [(r"kvcodec\.encode", "kv_encode"), (r"kvcodec\.decode", "kv_decode"), (r"\bevict\.", "")]),
+        f"\n\nKVCompressor = make_compressor({pprint.pformat(cfg)})\n",
+    ]
+    out = Path(out_dir) / "compress.py"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(parts))
+    return out
+
+
+if __name__ == "__main__":
+    print(build(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ROOT / "submissions" / sys.argv[1]))

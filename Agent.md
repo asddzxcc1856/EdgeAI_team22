@@ -818,3 +818,78 @@ The project is considered ready for research implementation when:
 8. It can integrate additional research methods without modifying the core evaluation framework.
 
 **Final Principle: Build the evaluation infrastructure first. Reproduce research methods second. Compare all methods under identical conditions. Select the best validated implementation based on actual experimental evidence.**
+
+---
+
+## 16. 目錄職責分工
+
+- `Agent.md`：只負責規範研究流程、工程架構與評估標準。
+- `literature/`：放置另外整理的 SOTA 論文清單。
+- `methods/`：依照文獻逐一 Clone、Reproduce、Adapt。
+- `framework/`：所有方法共用，不能因為某個方法而更改評分標準。
+
+---
+
+## 17. 四層評估架構
+
+1. **Level 1 Tensor-level**(不需載入模型):shape/dtype、重建誤差、序列化大小、序列化來回、process isolation、edge cases。資料:synthetic KV。
+2. **Level 2 Attention-level**(真實 KV + Query):Attention Output MSE、Attention KL、cosine、layer/head/token-position 誤差。其中 O = softmax(QK^T/√d)V 與壓縮後 Ô 比較。資料:Qwen3-8B 真實 prefill KV。
+3. **Level 3 Model-level**(Qwen3-8B):perplexity、next-token accuracy、長上下文檢索、QA/摘要、推理、指令遵循。資料見 `literature/benchmarks.md`。
+4. **Level 4 Competition-level**:嚴格走 compress() → 序列化 → 獨立 process decompress() → 生成 → 官方 Performance;記錄 end-to-end 延遲。
+
+Synthetic KV 只用於 Level 1;其重建誤差不得推論模型品質。須另從 Qwen3-8B 蒐集真實 KV,比較合成與真實分布差異。
+
+每次實驗須記錄:`serialized_bytes`、`original_kv_bytes`、`compression_ratio`、`compress_latency`、`serialization_latency`、`decompress_latency`、`end_to_end_latency`、`generation_quality`、`official_performance`。
+
+文獻追蹤見 `literature/registry.md`(未驗證草稿);外部 benchmark 與競賽協定的差異見 `literature/benchmarks.md`。
+
+---
+
+## 18. 組員本地測試流程（各自在自己電腦跑同一套評估）
+
+**原則**：評估框架放在 repo 裡，所有人 `git pull` 後在**自己的電腦**用**同一套 benchmark**測自己的方法，再把結果 JSON push 回來彙整排名。
+沒有上傳伺服器；你的程式只在你自己的機器上執行。結果是**本地成績，非官方**。
+
+### 18.1 一次性環境設定
+```bash
+git pull
+scripts/setup_env.sh          # 建 .venv(Python 3.13 + torch 2.11.0+cu128)、下載 Qwen3-8B(~16 GB) 與 RULER 4K(~25 MB)
+# 沒有 NVIDIA GPU：scripts/setup_env.sh --cpu（跑 8B 模型會非常慢，需要約 20 GB RAM）
+```
+需求：Linux/macOS（Windows 請用 WSL）、`uv`、約 20 GB 磁碟、網路。GPU 空閒顯存 ≥ 22 GiB 時整個模型放 GPU，
+不足時自動把剩餘層 offload 到 CPU（數值不變，只是變慢）；可用 `--max-gpu-gib N` 手動指定。
+
+### 18.2 放自己的方法並測試
+```
+submissions/<你的方法名>/compress.py    # 必須：class KVCompressor，__init__(model, tokenizer)、compress(kv, queries, info)、decompress(compressed)
+submissions/<你的方法名>/assets.pt      # 選填（≤100 MiB），與 compress.py 同目錄
+```
+```bash
+scripts/test_method.sh submissions/<你的方法名>/compress.py --name <你的方法名> --author <你的名字>
+#   --quick       只做 lint + 合成資料 smoke test（不載入 Qwen3-8B，幾秒完成，開發時先用這個）
+#   --isolate     用 bubblewrap 沙箱跑你的程式（Linux，選用）
+```
+它會依序做：**(1) 比賽規則 lint**（import 白名單、介面）→ **(2) 合成資料 smoke test**（含獨立 process decompress）→
+**(3) 真實 Qwen3-8B 基準**（目前為 RULER、4096、每任務 1 題共 13 題、生成上限 64 tokens；定義在 `framework/submission/benchmark_config.py`），
+輸出 CR、Performance、是否合格（≥95）、Attention 誤差、最大端到端時間，並寫入 `leaderboard/local_<name>.json`。
+已有的內建方法可用 `python submissions/build_submission.py <registry名稱>` 打包成單檔 `compress.py` 當範例。
+
+### 18.3 彙整排名
+```bash
+git add leaderboard/local_<name>.json && git commit -m "result: <name>" && git push
+git pull && scripts/compare_results.sh        # 合併所有人的結果；Performance≥95 才合格，依 CR（兩位小數）排序，同分比 Performance
+```
+只有 `bench` 欄位相同的結果可以比較；不同 benchmark 的結果會分開列出，不能互比。
+
+### 18.4 公平性規則（務必遵守）
+1. **不得修改評分/評估程式**（`framework/evaluation/`、`framework/benchmark/`、`benchmark_config.py`、`dataset_adapters.py`）來讓自己的方法變好看。
+   若發現框架 bug，另開 PR 說明；改了評分或題目就必須改 benchmark key，所有人重跑。
+2. 所有人使用同一份題目、同一個模型（Qwen/Qwen3-8B BF16）、同一個貪婪解碼與評分函式。
+3. **CR 與 Performance 可跨機器比較；延遲欄位不行**（GPU/CPU/offload 不同）。比賽的 60 秒限制請以官方機器（RTX 5090）為準，這裡只作粗略參考。
+4. 目前評分函式是官方「不分大小寫字串比對」的**替代實作**（RULER 的 all/part 比對），官方確切規則公布後只改 `framework/evaluation/generation.py::score_answer`，所有人重跑。
+5. 題數少（13 題），Performance 的最小單位約 7.7 分，接近 95 的結果請視為不確定；正式選型前需用更多題（`--lengths 4096 8192 16384`、LongBench）重跑。
+6. 回報結果時誠實標示：本地結果、合成資料結果、官方榜單結果三者不得混稱。
+
+### 18.5 比賽繳交物
+最終只需要 **`compress.py`**（必須，單檔、僅用比賽允許的套件、離線可執行）與選填的 **`assets.pt`**。
+`framework/submission/policy.py::ALLOWED_IMPORTS` 是 import 白名單的**暫定值**，請依官方允許套件修改。

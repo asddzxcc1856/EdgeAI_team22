@@ -1,0 +1,35 @@
+# name	url	paper	source_of_url
+kivi	https://github.com/jy-yuan/KIVI	KIVI (arXiv 2402.02750)	HF papers API
+kvquant	https://github.com/SqueezeAILab/KVQuant	KVQuant (arXiv 2401.18079)	git ls-remote (author org)
+gear	https://github.com/opengear-project/GEAR	GEAR (arXiv 2403.05527)	git ls-remote (author org)
+snapkv	https://github.com/FasterDecoding/SnapKV	SnapKV (arXiv 2404.14469)	HF papers API
+kvcache-factory	https://github.com/Zefan-Cai/KVCache-Factory	PyramidKV (arXiv 2406.02069); also SnapKV/H2O/StreamingLLM/CAM impls	HF papers API
+h2o	https://github.com/FMInference/H2O	H2O (arXiv 2306.14048)	HF papers API
+streaming-llm	https://github.com/mit-han-lab/streaming-llm	StreamingLLM (arXiv 2309.17453)	git ls-remote (author org)
+tova	https://github.com/schwartz-lab-nlp/tova	TOVA (arXiv 2401.06104)	HF papers API
+quest	https://github.com/mit-han-lab/Quest	Quest (arXiv 2406.10774)	HF papers API
+adakv	https://github.com/FFY0/AdaKV	Ada-KV (arXiv 2407.11550)	git ls-remote
+keyformer	https://github.com/d-matrix-ai/keyformer-llm	Keyformer (arXiv 2403.09054)	HF papers API
+kvzip	https://github.com/snu-mllab/KVzip	KVzip (arXiv 2505.23416)	HF papers API
+fastkvzip	https://github.com/Janghyun1230/FastKVzip	Fast KVzip (arXiv 2601.17668)	HF papers API
+kvpress	https://github.com/NVIDIA/kvpress	NVIDIA KVPress (many presses incl. KVzip, SnapKV, StreamingLLM)	git ls-remote
+duo-attention	https://github.com/mit-han-lab/duo-attention	DuoAttention (arXiv 2410.10819)	HF papers API
+fastgen	https://github.com/machilusz/fastgen	FastGen (arXiv 2310.01801)	HF papers API
+lckv	https://github.com/whyNLP/LCKV	LCKV (arXiv 2405.10637)	HF papers API
+intactkv	https://github.com/ruikangliu/IntactKV	IntactKV (arXiv 2403.01241)	GitHub search
+atom	https://github.com/efeslab/Atom	Atom (arXiv 2310.19102 / MLSys24)	GitHub search
+cam	https://github.com/zyxxmu/cam	CaM (ICML 2024)	GitHub search
+shadowkv	https://github.com/bytedance/ShadowKV	ShadowKV (arXiv 2410.21465)	HF papers API
+infinigen	https://github.com/snu-comparch/infinigen	InfiniGen (arXiv 2406.19707)	HF papers API
+cachegen	https://github.com/UChi-JCL/CacheGen	CacheGen (arXiv 2310.07240)	HF papers API
+flexgen	https://github.com/FMInference/FlexGen	FlexGen (arXiv 2303.06865)	git ls-remote
+pitfalls-kv	https://github.com/Itisalex2/pitfalls-of-kv-cache-compression	The Pitfalls of KV Cache Compression (arXiv 2510.00231)	HF papers API
+kvarn	https://github.com/huawei-csl/KVarN	KVarN (arXiv 2606.03458, 2026)	HF papers API
+oscar	https://github.com/FutureMLS-Lab/OSCAR	OSCAR (arXiv 2605.17757, 2026)	HF papers API
+triattention	https://github.com/WeianMao/triattention	TriAttention (arXiv 2604.04921, 2026)	HF papers API
+restorekv	https://github.com/cvsp-lab/RestoreKV	RestoreKV (arXiv 2608.01247, 2026)	HF papers API
+beaconkv	https://github.com/aiha-lab/BeaconKV	BeaconKV (arXiv 2609.04971, 2026)	HF papers API
+blockgtq	https://github.com/JIA-Lab-research/blockgtq	RoPE-Aware Bit Allocation (arXiv 2606.24033, 2026)	HF papers API
+lowram	https://github.com/lowram-model/lowram	LowRAM (arXiv 2611.07025, 2026)	HF papers API
+trimkv	https://github.com/ngocbh/trimkv	TrimKV (arXiv 2605.09649, 2026)	HF papers API
+sealkv	https://github.com/Dao-AILab/sealkv-kv-quant-inference	SealKV (arXiv 2612.02036, 2026)	GitHub search (not linked from HF papers; verify against paper)
