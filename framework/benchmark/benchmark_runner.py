@@ -76,8 +76,9 @@ def evaluate_kv(method_path, kv, queries, info, device, tmp: Path, rec: dict):
         if cat:
             rec.update(status="failure", failure=cat, detail=detail)
             return None
-        rec["reconstruction"] = kv_reconstruction(kv, out)
-        rec["attention"] = attention_metrics(queries, kv, out)
+        md = "cuda" if torch.cuda.is_available() else None   # metric device only; values identical
+        rec["reconstruction"] = kv_reconstruction(kv, out, md)
+        rec["attention"] = attention_metrics(queries, kv, out, md)
         rec["compress_s"] = timer.stages["compress"]
         rec["serialize_s"] = timer.stages["serialize"]
         rec["decompress_s"] = w["decompress_s"]

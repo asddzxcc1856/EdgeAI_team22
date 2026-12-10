@@ -38,8 +38,9 @@ def layer_attention_metrics(q, k, v, rk, rv) -> dict:
     return {"out_mse": mse, "out_rel_err": rel, "attn_kl": kl, "out_cosine": cos, "pos_shift": pos}
 
 
-def attention_metrics(queries, orig_kv, rec_kv, layers=None) -> dict:
-    per = [layer_attention_metrics(q, k, v, rk, rv)
+def attention_metrics(queries, orig_kv, rec_kv, device=None) -> dict:
+    mv = (lambda x: x) if device is None else (lambda x: x.to(device))
+    per = [layer_attention_metrics(mv(q), mv(k), mv(v), mv(rk), mv(rv))
            for q, (k, v), (rk, rv) in zip(queries, orig_kv, rec_kv)]
     n = len(per)
     mean = lambda key: sum(m[key] for m in per) / n

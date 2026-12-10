@@ -26,11 +26,17 @@ def per_head_rel_err(a, b) -> list:
     return (d / n).tolist()
 
 
-def kv_reconstruction(orig_kv, rec_kv) -> dict:
-    """Aggregate + per-layer + per-head metrics for key and value."""
+def _dev(x, device):
+    return x if device is None else x.to(device, non_blocking=True)
+
+
+def kv_reconstruction(orig_kv, rec_kv, device=None) -> dict:
+    """Aggregate + per-layer + per-head metrics for key and value.
+    `device`: compute the metrics there (data is moved layer by layer; results are identical)."""
     out = {"per_layer": [], "per_head_key": [], "per_head_value": []}
     agg = {"key": [], "value": []}
     for (k, v), (rk, rv) in zip(orig_kv, rec_kv):
+        k, v, rk, rv = (_dev(x, device) for x in (k, v, rk, rv))
         mk, mv = tensor_metrics(k, rk), tensor_metrics(v, rv)
         agg["key"].append(mk); agg["value"].append(mv)
         out["per_layer"].append({"key_rel_err": mk["rel_err"], "value_rel_err": mv["rel_err"]})
