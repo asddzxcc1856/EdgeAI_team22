@@ -7,6 +7,7 @@ usage: python -m framework.benchmark.benchmark_runner --method compress.py --n 2
 """
 from __future__ import annotations
 
+import os
 import argparse
 import copy
 import shutil
@@ -96,7 +97,7 @@ def evaluate_kv(method_path, kv, queries, info, device, tmp: Path, rec: dict, is
             rec["serialized_bytes"] = len(data)
             src.write_bytes(data)
         t = time.perf_counter()
-        p = _run_worker("framework.benchmark.worker", [mp, src, dst, "cpu" if isolate else device], tmp, isolate)
+        p = _run_worker("framework.benchmark.worker", [mp, src, dst, "cpu" if (isolate or os.environ.get("WORKER_CPU")) else device], tmp, isolate)
         rec["worker_wall_s"] = time.perf_counter() - t
         if p.returncode != 0:
             rec.update(status="failure", failure="decompress_process_error", detail=p.stderr[-2000:])
