@@ -240,7 +240,8 @@ def run(args, model=None, tok=None):
         tot_comp += nbytes
         rec = dict(id=r["id"], task=r["task"], n_tokens=n, orig_bytes=orig, comp_bytes=nbytes, ratio=orig / nbytes,
                    score=s, pred=pred, refs=r["refs"], t_total=round(total, 2), t_compress=round(t_comp, 3),
-                   t_decompress=round(t_dec, 3), kept=[k.shape[2] for k in keys])
+                   t_decompress=round(t_dec, 3), kept=[k.shape[2] for k in keys],
+                   stats=getattr(comp_c, "last_stats", None))
         fout.write(json.dumps(rec, ensure_ascii=False) + "\n")
         fout.flush()
         print(f"{r['id']:45s} n={n:6d} ratio={orig / nbytes:7.2f} score={s:.2f} t={total:5.1f}s | {pred[:60]!r}",

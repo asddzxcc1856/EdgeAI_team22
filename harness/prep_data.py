@@ -16,10 +16,16 @@ ROOT = "/mnt/bapve/thome/mctsai/EdgeAI_teman22"
 tok = AutoTokenizer.from_pretrained(f"{ROOT}/models/Qwen3-8B")
 
 
-def build_prompt(context, question):
+ANSWER_PREFIX = "--answer-prefix" in sys.argv
+
+
+def build_prompt(context, question, answer_prefix=""):
     user = context.strip() + "\n\n" + question.strip()
     msgs = [{"role": "user", "content": user}]
-    return tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False)
+    p = tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True, enable_thinking=False)
+    if ANSWER_PREFIX and answer_prefix:
+        p += answer_prefix.strip()
+    return p
 
 
 def ruler_rows(L):
@@ -28,7 +34,8 @@ def ruler_rows(L):
         refs = ast.literal_eval(r["answer"]) if isinstance(r["answer"], str) else list(r["answer"])
         metric = "part" if r["task"].startswith("qa") else "all"
         yield dict(id=f"ruler{L}_{r['task']}_{i}", task=f"ruler_{r['task']}", length_bucket=str(L),
-                   context=r["context"], question=r["question"], refs=[str(x) for x in refs], metric=metric,
+                   context=r["context"], question=r["question"], answer_prefix=r["answer_prefix"],
+                   refs=[str(x) for x in refs], metric=metric,
                    max_new_tokens=int(r["max_new_tokens"]))
 
 
@@ -36,11 +43,12 @@ def lb_rows(t):
     df = pd.read_parquet(f"{ROOT}/data/longbench/{t}/test-00000-of-00001.parquet")
     for i, r in df.iterrows():
         yield dict(id=f"lb_{t}_{i}", task=f"lb_{t}", length_bucket="lb", context=r["context"], question=r["question"],
+                   answer_prefix=r["answer_prefix"],
                    refs=[str(x) for x in r["answers"]], metric="part", max_new_tokens=int(r["max_new_tokens"]))
 
 
 def finalize(row):
-    p = build_prompt(row.pop("context"), row.pop("question"))
+    p = build_prompt(row.pop("context"), row.pop("question"), row.pop("answer_prefix"))
     n = len(tok(p)["input_ids"])
     row["prompt_text"], row["n_tokens"] = p, n
     return row
@@ -62,7 +70,8 @@ def sample(rows, k, rng, used):
 
 def main():
     per_task = int(sys.argv[1]) if len(sys.argv) > 1 else 3
-    rng = random.Random(0)
+    suffix = "_ap" if ANSWER_PREFIX else ""
+    rng = random.Random(1 if ANSWER_PREFIX else 0)
     used = set()
     sets = {"dev": [], "test": []}
     ruler_by = {}
@@ -77,7 +86,7 @@ def main():
             sets[name] += sample(rows, per_task, rng, used)
         for t, rows in lb_by.items():
             sets[name] += sample(rows, 4, rng, used)
-        with open(f"{ROOT}/data/{name}.jsonl", "w") as f:
+        with open(f"{ROOT}/data/{name}{suffix}.jsonl", "w") as f:
             for r in sets[name]:
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
         ns = [r["n_tokens"] for r in sets[name]]

@@ -36,3 +36,27 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
 
 ## Experiment log
 (newest last)
+
+### 12-11 03:40 — Uncompressed baseline + first eviction results (dev, 108 samples)
+- Baseline (no compression), 4090: mean 7.9 s/sample, max 17.9 s. Qwen3-8B solves all NIAH variants; VT/CWE score ~0
+  in the no-answer-prefix format (model starts explaining and runs out of tokens) → built `data/dev_ap.jsonl` /
+  `test_ap.jsonl` with RULER's answer prefix appended to the assistant turn (80 samples each) as a second proxy.
+- SnapKV-style question-aware selection (`methods/snapquant`, bf16, no quant):
+
+  | keep frac | ratio | rel. perf |
+  |---|---|---|
+  | 10% | 9.7× | 74 |
+  | 5% | 18.7× | 61 |
+  | 2% | 42.5× | 44 |
+
+- **Failure analysis:** the model finds the needle and starts copying, then drifts (e.g. UUID `…4e32-aba4…` → `…4e57-9fc5…`).
+  Question-window attention lands on the needle *key*, not on the later value tokens that are only needed while
+  copying. → Static question-based scoring is not enough for 100×.
+
+### 12-11 04:00 — New approach: oracle-guided, self-verifying compression (`methods/oracle`)
+- `compress()` may run the model (rules §5). So: (1) greedily generate the answer with the full cache and record the
+  attention every (layer, head) pays to each prompt token; (2) build candidates keeping the smallest token sets covering
+  τ of that attention, with Hadamard + 2/4-bit packing; (3) decode again *from each candidate's decompressed cache* and
+  pick the smallest one that reproduces the full-cache output token-for-token (binary search, time-boxed).
+- Performance is defined relative to the uncompressed output, so verified reproduction ⇒ that sample scores as baseline.
+- Only prompt K/V subsets are stored (no answer tokens), decompress() does not touch the model.
