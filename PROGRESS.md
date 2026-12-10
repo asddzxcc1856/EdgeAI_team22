@@ -113,3 +113,15 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
   (pure numbers with ≤ 3 digits — counts — ignored; needle values like 7-digit numbers, UUIDs, variable names still required).
   Short outputs keep exact token matching + margin check. Rationale: scoring is substring containment of the gold answer,
   and the gold answer is (part of) the uncompressed output.
+
+### 12-11 05:05 — v9/v10 results: soft verification fixes CWE ✅ (main candidate)
+| set | v8 ratio / perf | **v9 ratio / perf** |
+|---|---|---|
+| test (held-out, verbose) | 132× / 96.2 | **153× / 98.4** |
+| dev (verbose) | 162× / 99.4 | **155× / 99.9** (92/108) |
+| test_ap (held-out, answer prefix) | 300× / 100 | **389× / 100** |
+| dev_ap (answer prefix) | 259× / 98.5 | **293× / 98.5** |
+- v10 = v9 + predictive time budget (don't start a verification try that would end past 20 s). Same quality on partial
+  runs, max sample time on a 4090 down from 47 s to 28 s (60 s limit on a 5090).
+- **Submission candidate:** `submissions/sub3_oracle_v10_soft_cap40/compress.py` (no assets.pt needed).
+- Backups: `sub2_oracle_v8_cap40_margin` (all four sets ≥ 96.2 / ≥ 132×), `sub1_oracle_v4_cap40`.

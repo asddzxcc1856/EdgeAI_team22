@@ -397,8 +397,18 @@ class KVCompressor:
         soft = SOFT_MIN_LEN > 0 and len(ref) >= SOFT_MIN_LEN
         ref_words = self._words(ref) if soft else set()
         tested = {}
+        try_t = [0.0]
 
         def ok(key):
+            if key not in tested:
+                t_start = time.time()
+                try:
+                    return _ok(key)
+                finally:
+                    try_t[0] = max(try_t[0], time.time() - t_start)
+            return tested[key][0]
+
+        def _ok(key):
             if key not in tested:
                 c = make(*key)
                 cm = []
@@ -417,7 +427,8 @@ class KVCompressor:
             return tested[key][0]
 
         def timeout():
-            return time.time() - t0 > TIME_BUDGET
+            # predictive: do not start a try that would likely end past the budget
+            return time.time() - t0 + try_t[0] > TIME_BUDGET
 
         best = None
         thrs = sorted(THRS, reverse=True)  # sparse -> dense
