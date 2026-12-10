@@ -4,7 +4,4 @@ __pycache__/
 experiments/results/*
 !experiments/results/.gitkeep
 datasets/**/*.pt
-submissions/inbox/
-submissions/tokens.json
-submissions/leaderboard.json
 datasets/external/
