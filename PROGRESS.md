@@ -96,3 +96,20 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
   fallback, 20 s verification budget, and a **logit-margin safety check** (a candidate only counts as verified if, at every
   step, the reference token beats the runner-up by ≥ min(1.0, 0.5 × the uncompressed margin)) so that small numerical
   differences in the grader's attention kernels can't flip tokens.
+
+### 12-11 04:35 — v8 results (cap 40, margin check) and the CWE problem
+| set | n | ratio | rel. perf |
+|---|---|---|---|
+| dev | 81 | 150× | 99.3 |
+| dev_ap | 80 | 259× | 98.5 |
+| test (held-out) | 46 | 113× | **94.8** ❌ |
+| test_ap (held-out) | 42 | 259× | 100 |
+- v4 (cap 40, no margin) on full dev: **198.5× @ 99.53** (108 samples).
+- The held-out verbose set loses again on **CWE** (common-word counting): the 128-token outputs list words with hallucinated
+  counts, so compression changes the counts, exact verification fails, and the capped fallback drops some words.
+
+### 12-11 04:40 — v9: content ("soft") verification for long outputs
+- For outputs ≥ 48 tokens, a candidate passes if its full decode contains every word of the uncompressed output
+  (pure numbers with ≤ 3 digits — counts — ignored; needle values like 7-digit numbers, UUIDs, variable names still required).
+  Short outputs keep exact token matching + margin check. Rationale: scoring is substring containment of the gold answer,
+  and the gold answer is (part of) the uncompressed output.

@@ -14,6 +14,7 @@ decompress():
 Only prompt-token K/V subsets are stored; no generated tokens/answers are stored.
 """
 import math
+import re
 import time
 
 import torch
@@ -29,6 +30,8 @@ CHEAP_DENSER = 2   # also try cheaper bits on up to this many denser thr levels
 COMP_ORDER = (True, False)  # try with compensation token first, then without
 MARGIN = 0.0       # >0: accept a candidate only if every step's logit margin >= min(MARGIN, MARGIN_REL * oracle margin)
 MARGIN_REL = 0.5
+SOFT_MIN_LEN = 0   # >0: outputs at least this long are verified by content (all reference words present, short numbers
+                   #     ignored) instead of exact token match
 FALLBACK_PICK = "match"  # unverified samples: "match" (longest reproduced prefix) | "dense" (densest under cap)
 CAP_RATIO = 0      # if >0: never spend more than orig/CAP_RATIO bytes on a sample (best unverified candidate instead)
 CRITS = ("tau", "thr")
@@ -197,6 +200,11 @@ class KVCompressor:
 
     def __init__(self, model, tokenizer):
         self.model = model
+        self.tok = tokenizer
+
+    def _words(self, ids):
+        text = self.tok.decode([i for i in ids if i not in EOS], skip_special_tokens=True).lower()
+        return {w for w in re.findall(r"[a-z0-9][a-z0-9\-]*", text) if not (w.isdigit() and len(w) <= 3)}
 
     # ------------------------------------------------------------------ decoding
     @torch.no_grad()
@@ -386,12 +394,18 @@ class KVCompressor:
         if not oracle:
             return make(0.01, 4, 4, False)
         ref = oracle
+        soft = SOFT_MIN_LEN > 0 and len(ref) >= SOFT_MIN_LEN
+        ref_words = self._words(ref) if soft else set()
         tested = {}
 
         def ok(key):
             if key not in tested:
                 c = make(*key)
                 cm = []
+                if soft:
+                    got = self._decode(_unpack(c), first_tok, S, len(ref))
+                    tested[key] = (ref_words <= self._words(got), c, len(self._words(got) & ref_words))
+                    return tested[key][0]
                 got = self._decode(_unpack(c), first_tok, S, len(ref), ref=ref, margins=cm)
                 m = 0
                 while m < min(len(got), len(ref)) and got[m] == ref[m]:
@@ -442,7 +456,7 @@ class KVCompressor:
                 best = max(fitting)[1] if fitting else (thrs[0], 2, 2, True)
         self.last_stats = dict(t_oracle=round(t_oracle, 2), t_total=round(time.time() - t0, 2), n_oracle=len(oracle),
                                choice=list(best), verified=verified, n_tries=len(tested), est_bytes=est_bytes(*best),
-                               match=tested[best][2] if best in tested else None)
+                               match=tested[best][2] if best in tested else None, soft=soft)
         return tested[best][1] if best in tested else make(*best)
 
     # ------------------------------------------------------------------ decompress
