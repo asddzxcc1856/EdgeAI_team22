@@ -1,0 +1,36 @@
+"""Method registry: name -> config. Every entry is an *adapted / partial reimplementation written
+from the papers' ideas (not the official repos); see literature/reproduction_status.md."""
+from __future__ import annotations
+
+from methods.lib.compressor import make_compressor
+
+K = lambda b, **kw: dict(k_bits=b, v_bits=b, group=kw.pop("group", 32), residual=kw.pop("residual", 64), **kw)
+
+CONFIGS = {
+    "identity":            {},
+    # quantisation (KIVI-style: K per-channel, V per-token)
+    "kivi_b8":             K(8),
+    "kivi_b4":             K(4),
+    "kivi_b2":             K(2),
+    "kivi_b4_g128":        K(4, group=128),
+    "kivi_b2_g128":        K(2, group=128),
+    "tokquant_b4":         K(4, key_mode="token"),            # ablation: keys per-token
+    "tokquant_b2":         K(2, key_mode="token"),
+    # low-rank residual on top of 2-bit (GEAR-style, without sparse outliers)
+    "gear_b2_r4":          K(2, rank=4),
+    "gear_b2_r16":         K(2, rank=16),
+    # token selection (evicted tokens zero-filled on decompress)
+    "streaming_r50":       dict(select="streaming", ratio=0.50),
+    "streaming_r25":       dict(select="streaming", ratio=0.25),
+    "snapkv_r50":          dict(select="snapkv", ratio=0.50),
+    "snapkv_r25":          dict(select="snapkv", ratio=0.25),
+    "snapkv_pyr_r25":      dict(select="snapkv", ratio=0.25, pyramid=0.5),
+    # hybrids: select + quantise kept tokens
+    "snapkv_r50_kivi4":    dict(select="snapkv", ratio=0.50, **K(4)),
+    "snapkv_r25_kivi4":    dict(select="snapkv", ratio=0.25, **K(4)),
+    "snapkv_r50_kivi2":    dict(select="snapkv", ratio=0.50, **K(2)),
+}
+
+
+def get(name: str):
+    return make_compressor(CONFIGS[name])

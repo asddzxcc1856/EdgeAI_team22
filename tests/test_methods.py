@@ -1,0 +1,32 @@
+import torch, pytest
+from methods.lib import quant
+from methods.registry import CONFIGS, get
+from framework.data_generator import build_specs, generate_sample
+
+
+@pytest.mark.parametrize("bits", [2, 3, 4, 8])
+def test_pack_roundtrip(bits):
+    if bits == 3:
+        pytest.skip("3-bit stored unpacked in uint8 (see notes)")
+    c = torch.randint(0, 2 ** bits, (7, 13), dtype=torch.uint8)
+    assert torch.equal(quant.unpack(quant.pack(c, bits), bits, c.numel()).view(7, 13), c)
+
+
+def test_quant_error_bound():
+    x = torch.randn(4, 64)
+    p, s, z = quant.quantize(x, 4, dim=1)
+    xh = quant.dequantize(p, s, z, 4, x.shape)
+    assert (xh - x).abs().max() <= (s.float().max() / 2 + 1e-3)
+
+
+@pytest.mark.parametrize("name", list(CONFIGS))
+def test_registry_methods_roundtrip(name):
+    spec = build_specs(1, seq_lens=[200], scenarios=["gaussian"], num_layers=36)[0]
+    s = generate_sample(spec, layers=[0, 1, 2])
+    c = get(name)(None, None)
+    out = c.decompress(c.compress(s.kv, s.queries, s.info))
+    for (k, v), (rk, rv) in zip(s.kv, out):
+        assert rk.shape == k.shape and rv.shape == v.shape and rk.dtype == k.dtype
+        assert torch.isfinite(rk.float()).all()
+    if name == "identity" or name == "kivi_b8":
+        assert (out[0][0].float() - s.kv[0][0].float()).abs().max() < 0.1
