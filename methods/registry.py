@@ -85,7 +85,13 @@ XKV = {   # cross-layer SVD (xKV, ICML'26 algorithm); rank_k/rank_v per layer-gr
 }
 
 
+KVTC = ["kvtc_a0.5", "kvtc_a0.75", "kvtc_a1.0", "kvtc_a1.5", "kvtc_a2.0", "kvtc_a3.0"]   # reimplementation from paper
+
+
 def get(name: str):
+    if name in KVTC:
+        from methods.kvtc import kvtc
+        return kvtc.make_compressor(name.split("_")[1])
     if name in OFFICIAL_NAMES:
         return _official()[name]()
     if name in XKV:

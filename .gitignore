@@ -6,3 +6,4 @@ experiments/results/*
 datasets/**/*.pt
 datasets/external/
 methods/upstream/*/
+methods/kvtc/assets.pt
