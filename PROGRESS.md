@@ -356,3 +356,13 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - No length dependence of the loss (4k/8k/16k/LongBench similar).
 - Consequence: with scalar per-head coding (~1.25 bit floor, entropy coding −15%), 100× needs ≈ 12% keep at ≈ 91+
   on hard. Selection quality is the decisive lever → selection agent (methods/sel); entropy coder agent (methods/tce).
+
+## 12-12 03:50 CST — entropy coder (tce) works; grader estimator; safe-pass search
+- methods/tce (agent; docs/ecsq.md): uniform quantizer + static quantized-Gaussian tables + GPU rANS, continuous
+  rate allocation, exact roundtrip, decode ~2 s. Hard set @16% keep: tce b160 77.9× / 80.6 vs tc b192 (sub8)
+  64.0× / 78.1 → +22% ratio at equal quality. tce b128 96.9× / 77.7 (but niah_multikey_3 falls 6→2).
+- harness/estimate.py: grader ≈ mean(hard, mean(dev, test)); reproduces sub8 87.3 (87) and v2 98.4 (99.9).
+- tc candidates on hard: k20b160 61.6× / 82.4 · k20b192 51.6× / 84.8 · k22b176 51.2× / 87.4 · k25b160 49.7× / 88.9
+  (81 samples) · k25 4-bit 21× / 90.7. → a safe pass (estimate ≥ 96–97 ⇒ hard ≈ 93+) needs ~30–35% keep:
+  running tce k30b160 (~42×) and k35b144 on hard + dev/test.
+- Agents: selection (methods/sel*, docs/strategies_research.md) and predictive inter-head / V-from-K coding (tcp).
