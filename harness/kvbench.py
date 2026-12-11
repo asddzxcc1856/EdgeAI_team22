@@ -178,9 +178,24 @@ def load_model(path):
 
 
 def run(args, model=None, tok=None):
+    import gc
+    gc.collect()
+    torch.cuda.empty_cache()
     MASK_MODE[0] = getattr(args, "mask_mode", "interleave")
     if model is None:
         model, tok = load_model(args.model)
+    if args.method.startswith("script:"):
+        # run an arbitrary script with the loaded model: --method script:path.py --script-args "a b"
+        path = args.method[len("script:"):]
+        g = {"__name__": "__job__", "__file__": os.path.abspath(path), "model": model, "tok": tok,
+             "JOB_ARGV": [path] + (args.script_args.split() if args.script_args else [])}
+        try:
+            exec(compile(open(path).read(), path, "exec"), g)
+        finally:
+            g.clear()
+            gc.collect()
+            torch.cuda.empty_cache()
+        return
     if args.method == "baseline":
         Comp = IdentityCompressor
     else:
@@ -277,6 +292,7 @@ def run(args, model=None, tok=None):
 def make_parser():
     ap = argparse.ArgumentParser()
     ap.add_argument("--method", required=True)
+    ap.add_argument("--script-args", default="")
     ap.add_argument("--data", default=f"{ROOT}/data/dev.jsonl")
     ap.add_argument("--out", required=True)
     ap.add_argument("--model", default=os.environ.get("QWEN_PATH", f"{ROOT}/models/Qwen3-8B"))

@@ -52,7 +52,7 @@ while True:
         importlib.reload(kvbench)
         args = kvbench.make_parser().parse_args(argv)
         kvbench.run(args, model, tok)
-    except Exception:
+    except (Exception, SystemExit):
         traceback.print_exc()
         status = "fail"
     print(f"[{name}] END {os.path.basename(job)} status={status} {time.time() - t:.0f}s", flush=True)

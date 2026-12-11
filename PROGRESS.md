@@ -213,3 +213,25 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
 - a1b3 39.8×/93.6, a3b3 76.7×/74.0 (abs-threshold variants, test).
 - Dev losses for f12b3 vs baseline: passage_retrieval, fwe, niah multiquery/multivalue, ruler qa_1/qa_2.
 - quant-only full33/34/43 jobs failed (KEEP=1.0 path crash) — low priority.
+
+## 14:00 CST — keep-13% validated → sub6
+| keep (3-bit) | ratio | dev perf | test perf |
+|---|---|---|---|
+| 12% | 40.4× | 91.9 | 95.6 |
+| **13% (sub6)** | **37.3×** | **95.7** | **99.9** |
+| 14% | 34.7× | 96.8 | 100.0 |
+- sub6_recon_keep13_3bit packaged (check OK). Beats the leader (34.72×) if the grader agrees with local.
+- Next for 100×: transform coding (methods/tc): un-RoPE K, per-(layer,head) PCA basis in a distortion metric
+  (query energy for K, W_o^T W_o for V) learned on self-generated generic text (tools/calib_collect.py →
+  tools/build_tc_assets.py → assets.pt), per-sample water-filling bit allocation, Gaussian Lloyd levels.
+  Harness: `--method script:file.py` lets idle workers run arbitrary scripts with the loaded model.
+
+## 14:50 CST — transform coding (methods/tc) first results: 117× 
+- Calibration: 96 self-generated docs (Qwen3 writing articles/stories/reports) + synthetic haystacks, 225k tokens
+  (tools/calib_collect.py, run as a worker script job). Assets 38 MB (Fk/Fv fp32 128×128 per layer/head + means).
+- PCA energy (metric space): K top-8 comps 75%, top-32 94%; V top-32 58%.
+- tc b128 (keep 13%, 128 bits per K and per V vector = 1 bit/dim, per-sample water-filling):
+  **116.7× / 83.2** on test first 40 (recon f13b3 on same 40: 37.4× / 102.9).
+  Losses: cwe (1.9→0.5), niah_single_3 (UUIDs), single_1, qa_1. 16k sample end-to-end ≈ 10–19 s on a pro6000.
+- Queued: tiers (more bits on the most important entries, more entries at low bits), b192, b96, keep 10/16/20%.
+- Harness: kvbench runs gc + empty_cache per job; worker survives SystemExit.

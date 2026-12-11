@@ -17,10 +17,12 @@ import torch
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "harness"))
 import kvbench  # noqa: E402
 
-out = sys.argv[1]
-n_gen = int(sys.argv[2]) if len(sys.argv) > 2 else 96
+argv = globals().get("JOB_ARGV", sys.argv)
+out = argv[1]
+n_gen = int(argv[2]) if len(argv) > 2 else 96
 os.makedirs(out, exist_ok=True)
-model, tok = kvbench.load_model(os.environ.get("QWEN_PATH", f"{kvbench.ROOT}/models/Qwen3-8B"))
+if "model" not in globals():
+    model, tok = kvbench.load_model(os.environ.get("QWEN_PATH", f"{kvbench.ROOT}/models/Qwen3-8B"))
 L, H, HD = 36, 8, 128
 rng = random.Random(0)
 
@@ -45,9 +47,10 @@ else:
     texts = []
     tok.padding_side = "left"
     t0 = time.time()
-    for b in range(0, n_gen, 24):
+    BS = 48 if torch.cuda.get_device_properties(0).total_memory > 60e9 else 12
+    for b in range(0, n_gen, BS):
         chats = [tok.apply_chat_template([{"role": "user", "content": p}], tokenize=False, add_generation_prompt=True,
-                                         enable_thinking=False) for p in prompts[b:b + 24]]
+                                         enable_thinking=False) for p in prompts[b:b + BS]]
         enc = tok(chats, return_tensors="pt", padding=True).to("cuda")
         with torch.no_grad():
             g = model.generate(**enc, max_new_tokens=1800, do_sample=True, temperature=0.9, top_p=0.95)

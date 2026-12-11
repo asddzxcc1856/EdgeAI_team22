@@ -14,6 +14,7 @@ Gaussian Lloyd-Max levels and bit-packed. decompress(): unpack, inverse transfor
 import math
 import os
 import time
+import zlib
 
 import torch
 from transformers.models.qwen3.modeling_qwen3 import apply_rotary_pos_emb
@@ -22,6 +23,8 @@ from transformers.models.qwen3.modeling_qwen3 import apply_rotary_pos_emb
 KEEP = 0.13           # fraction of (layer, kv-head, token) entries kept, besides forced tokens
 K_BUDGET = 192        # bits per kept K vector (128 dims)
 V_BUDGET = 192        # bits per kept V vector
+TIERS = None          # e.g. [(0.05, 256, 256), (0.10, 96, 96)]: (fraction of entries, K bits, V bits), most important
+                      # first; None = [(KEEP, K_BUDGET, V_BUDGET)]
 MAXB = 8
 N_RAW = 1             # first tokens stored raw in bf16 (attention sink)
 STORE_MEAN = True     # per-sample per-component mean (else 0 = calibration mean)
@@ -88,6 +91,21 @@ def _unpackbits(by, M, b):
     bits = ((by.to(torch.int32)[:, None] >> torch.arange(8, device=by.device, dtype=torch.int32)) & 1).flatten()[:M * b]
     w = (1 << torch.arange(b, device=by.device, dtype=torch.int32))
     return (bits.view(M, b) * w).sum(1)
+
+
+def _zpack(m):
+    """bool [36, 8, S] -> zlib-compressed packed bits (uint8 tensor on cpu)"""
+    mb = m.flatten()
+    pad = (-mb.numel()) % 8
+    mb = torch.cat([mb, mb.new_zeros(pad)]).view(-1, 8).to(torch.int32)
+    by = (mb * (1 << torch.arange(8, device=m.device, dtype=torch.int32))).sum(1).to(torch.uint8).cpu()
+    return torch.tensor(list(zlib.compress(bytes(by.tolist()), 9)), dtype=torch.uint8)
+
+
+def _zunpack(z, S, dev):
+    by = torch.tensor(list(zlib.decompress(bytes(z.cpu().tolist()))), dtype=torch.uint8, device=dev)
+    bits = ((by.to(torch.int32)[:, None] >> torch.arange(8, device=dev, dtype=torch.int32)) & 1).flatten()
+    return bits[:N_LAYERS * N_KV * S].view(N_LAYERS, N_KV, S).bool()
 
 
 def _nbytes(M, b):
@@ -186,7 +204,7 @@ class KVCompressor:
         sel = torch.zeros_like(flat, dtype=torch.bool).scatter_(-1, idx, True)
         return sel.view_as(g).sum(-1).to(torch.uint8)
 
-    def _encode(self, getX, which, keep_tc):
+    def _encode(self, getX, which, keep_tc, budget):
         """getX(li) -> [8, S, 128] fp32 (pre-RoPE K or V); keep_tc [36, 8, S] -> dict"""
         dev = keep_tc.device
         mean = torch.zeros(N_LAYERS, N_KV, HD, device=dev)
@@ -200,7 +218,7 @@ class KVCompressor:
             mean[li] = mu
         mean16 = mean.half()
         sd16 = var.sqrt().clamp_min(1e-6).half()
-        bits = self._alloc(sd16.float() ** 2, K_BUDGET if which == "k" else V_BUDGET)
+        bits = self._alloc(sd16.float() ** 2, budget)
         chunks = []
         for li in range(N_LAYERS):
             Y = torch.matmul(getX(li) - self.mu[which][li][:, None], self.F[which][li].transpose(1, 2))
@@ -256,21 +274,28 @@ class KVCompressor:
         forced[max(0, S - KEEP_LAST):] = True
         s = smax.masked_fill(forced, float("inf"))
         nfree = N_LAYERS * N_KV * max(0, S - int(forced.sum()))
-        k = int(round(KEEP * nfree)) + int(forced.sum()) * N_LAYERS * N_KV
+        nforced = int(forced.sum()) * N_LAYERS * N_KV
+        tiers = TIERS or [(KEEP, K_BUDGET, V_BUDGET)]
         flat = s.flatten()
-        thr = flat.topk(max(1, min(k, flat.numel()))).values[-1]
-        keep = (s >= thr) | forced                                           # [36, 8, S]
+        ktot = min(flat.numel(), int(round(sum(t[0] for t in tiers) * nfree)) + nforced)
+        top = flat.topk(max(1, ktot)).values
         nraw = min(N_RAW, S)
-        keep_tc = keep.clone()
-        keep_tc[..., :nraw] = False
         cos, sin = _rope_cs(torch.arange(S, device=dev), self.inv_freq)
-        ek = self._encode(lambda li: kv[li][0][0].float() * cos - _rot_half(kv[li][0][0].float()) * sin, "k", keep_tc)
-        ev = self._encode(lambda li: kv[li][1][0].float(), "v", keep_tc)
-        mb = keep.flatten()
-        pad = (-mb.numel()) % 8
-        mb = torch.cat([mb, mb.new_zeros(pad)]).view(-1, 8).to(torch.int32)
-        maskp = (mb * (1 << torch.arange(8, device=dev, dtype=torch.int32))).sum(1).to(torch.uint8)
-        out = {"S": S, "nraw": nraw, "mask": maskp,
+        prev = torch.zeros_like(s, dtype=torch.bool)
+        cum = 0.0
+        ek, ev, masks = [], [], []
+        for ti, (fr, kb, vb) in enumerate(tiers):
+            cum += fr
+            k = min(ktot, int(round(cum * nfree)) + nforced)
+            m = (s >= top[k - 1]) & ~prev
+            prev = prev | m
+            mt = m.clone()
+            mt[..., :nraw] = False
+            ek.append(self._encode(lambda li: kv[li][0][0].float() * cos - _rot_half(kv[li][0][0].float()) * sin, "k", mt, kb))
+            ev.append(self._encode(lambda li: kv[li][1][0].float(), "v", mt, vb))
+            masks.append(_zpack(m))
+        keep = prev
+        out = {"S": S, "nraw": nraw, "masks": masks,
                "kr": torch.stack([kv[li][0][0, :, :nraw] for li in range(N_LAYERS)]),
                "vr": torch.stack([kv[li][1][0, :, :nraw] for li in range(N_LAYERS)]),
                "k": ek, "v": ev}
@@ -282,18 +307,29 @@ class KVCompressor:
     @torch.no_grad()
     def decompress(self, c):
         S, nraw = int(c["S"]), int(c["nraw"])
-        dev = c["mask"].device
-        bits = ((c["mask"].to(torch.int32)[:, None] >> torch.arange(8, device=dev, dtype=torch.int32)) & 1).flatten()
-        keep = bits[:N_LAYERS * N_KV * S].view(N_LAYERS, N_KV, S).bool()
-        keep_tc = keep.clone()
-        keep_tc[..., :nraw] = False
-        ko = vo = 0
+        dev = c["kr"].device
+        masks = [_zunpack(z, S, dev) for z in c["masks"]]
+        keep = torch.zeros_like(masks[0])
+        for m in masks:
+            keep |= m
+        mts = []
+        for m in masks:
+            mt = m.clone()
+            mt[..., :nraw] = False
+            mts.append(mt)
+        offs = [[0, 0] for _ in masks]
         cos, sin = _rope_cs(torch.arange(S, device=dev), self.inv_freq)
         cnt = keep.sum(-1)                                                   # [36, 8]
         out = []
         for li in range(N_LAYERS):
-            Kp, ko = self._decode_layer(c["k"], "k", keep_tc, li, ko)
-            V, vo = self._decode_layer(c["v"], "v", keep_tc, li, vo)
+            Kp = torch.zeros(N_KV, S, HD, device=dev)
+            V = torch.zeros(N_KV, S, HD, device=dev)
+            for ti, mt in enumerate(mts):
+                x, offs[ti][0] = self._decode_layer(c["k"][ti], "k", mt, li, offs[ti][0])
+                Kp = torch.where(mt[li][..., None], x, Kp)
+                x, offs[ti][1] = self._decode_layer(c["v"][ti], "v", mt, li, offs[ti][1])
+                V = torch.where(mt[li][..., None], x, V)
+                del x
             K = Kp * cos + _rot_half(Kp) * sin
             del Kp
             K[:, :nraw] = c["kr"][li].float()
@@ -302,6 +338,7 @@ class KVCompressor:
             order = torch.argsort((~keep[li]).to(torch.int8), dim=-1, stable=True)[:, :L]   # kept positions first
             Kc = torch.gather(K, 1, order[..., None].expand(-1, -1, HD))
             Vc = torch.gather(V, 1, order[..., None].expand(-1, -1, HD))
+            del K, V
             M = torch.arange(L, device=dev)[None, :] < cnt[li][:, None]
             Kc[~M] = 0
             Vc[~M] = 0

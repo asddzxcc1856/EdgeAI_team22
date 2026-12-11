@@ -21,6 +21,7 @@ ALLOC = "global"      # "global": top KEEP over all layers | "per_layer": KEEP i
 TAU = 0.01
 K_BITS = 4
 V_BITS = 4
+VNORM = 0.0           # importance *= ||v||^VNORM (value-norm aware scoring)
 COMP = False          # per-(layer, head) compensation token for the dropped entries
 N_SINK = 4
 KEEP_LAST = 16
@@ -301,6 +302,9 @@ class KVCompressor:
         smax, Qc = self._score(kv, rep + ids[start:], S)
         torch.cuda.synchronize()
         t1 = time.time()
+        if VNORM:
+            vn = torch.stack([kv[li][1][0].float().norm(dim=-1) for li in range(N_LAYERS)])   # [36, 8, S]
+            smax = smax * vn.pow(VNORM)
         forced = torch.zeros(S, dtype=torch.bool, device=dev)
         forced[:N_SINK] = True
         forced[max(0, S - KEEP_LAST):] = True
