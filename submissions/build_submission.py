@@ -67,6 +67,9 @@ def build(name, out_dir):
         "    query_window = 64\n\n"
         "    def __init__(self, model=None, tokenizer=None):\n"
         "        self._impl = _Impl(model, tokenizer)\n\n"
+        + ("    def observe_prefill(self, layer_idx, hidden_states, queries, keys, values):\n"
+           "        self._impl.observe_prefill(layer_idx, hidden_states, queries, keys, values)\n\n"
+           if str(cfg.get("select", "")).startswith("obs_") else "") +
         "    def compress(self, kv, queries, info):\n"
         "        return self._impl.compress(kv, queries, info)\n\n"
         "    def decompress(self, compressed):\n"
@@ -75,6 +78,9 @@ def build(name, out_dir):
     out = Path(out_dir) / "compress.py"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(parts))
+    if cfg.get("select") == "obs_kvzap":
+        import shutil
+        shutil.copy(ROOT / "methods" / "kvzap" / "assets.pt", out.parent / "assets.pt")
     return out
 
 
