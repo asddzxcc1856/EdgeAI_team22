@@ -30,7 +30,7 @@ Do not mix the two kinds of numbers below: the official leaderboard and our loca
 | First upload | Qwen3-8B, team RULER-4K (13 items, cap 64, A1) | 23.6 | 97.5 |
 | First upload | Qwen3-4B, own heldout (96 items, 4k–16k), C / A1 / A2 | 28.7 | 99.9 / 99.8 / 102.3 |
 | This version | Qwen3-8B, team RULER-4K | 23.5 | 102.5 (no item lost; cwe 0.2 → 0.4) |
-| This version | Qwen3-4B, own heldout, C / A1 / A2 | (running) | |
+| This version | Qwen3-4B, own heldout, C / A1 / A2 | 28.6 | 103.0 / 103.7 / 104.2 (niah_uuid 6/6, was 5/6) |
 
 ## Why the first upload scored 33
 
