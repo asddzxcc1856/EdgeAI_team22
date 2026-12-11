@@ -97,3 +97,17 @@ Legend: **Official** = upstream code imported unmodified (+adapter); **Adapted**
 | KVzip / Fast KVzip / KVzap | **Not done** | repos cloned | scoring needs running the model on the context inside compress(); also token-eviction family (collapsed on leaderboard) |
 | RazorAttention / DuoAttention / CompressKV | **Not done** | duo-attention cloned; CompressKV repo disabled on GitHub | head classification needs offline retrieval-head profiling; eviction family |
 | PuzzleKV, PRKV, EntroKV, ChunkKV, ThinK, RocketKV, MixKVQ | **Not done** | ThinK repo exists (SalesforceAIResearch/ThinK) | PDFs/papers not yet reviewed; priority lowered after eviction collapsed on the leaderboard |
+
+## Validation across lengths / benchmarks (local, stand-in scorer, NOT official) - 2026-12-11
+| method | RULER 4K (25 q) CR / Perf | RULER 8K (20 q) | RULER 16K (10 q, GPU offload) | LongBench <=9K (15 q) |
+|---|---|---|---|---|
+| kvtc_a1.0 | 13.20 / 101.6 | 17.03 / 97.9 | 20.46 / 100.0 | 15.17 / 100.0 |
+| kvtc_a1.5 | 10.24 / 101.9 | 12.49 / 100.0 | 14.36 / 100.0 | 11.26 / 100.0 |
+| kivi_b2_z | 5.47 / 101.3 | 5.77 / 93.8 | 5.95 / 100.0 | 5.48 / 100.0 |
+| snapkv_r60_kivi2 | 7.63 / 98.1 | - | - | 7.99 / 120.0 |
+Also at 4K: chunkkv_r60_kivi2 7.63 / 98.1 (same as SnapKV), mixkvq_25_4_2_v2 4.55 / 105.6, duo-like head classification (no offline profiling) 9.05 / 35.5 (fails), think_p40_kivi2 6.12 / 96.0.
+Caveat: the same local protocol said snapkv_r40_kivi2 was fine (RULER 94-100) while the real leaderboard gave CR 12.00 / Perf 22.67, so these numbers are optimistic for any method until the leaderboard confirms.
+
+## Still not implemented (reason)
+LKV (no code, needs training), KVzip/Fast KVzip/KVzap (scoring needs a model forward inside compress(); eviction family), RocketKV (stage 1 = SnapKV-like, stage 2 is decode-time sparse attention which cannot be expressed as compress/decompress),
+PRKV (needs the full token-token attention graph = `observe_prefill`, not supported by the local harness yet), PuzzleKV / EntroKV (papers not reviewed, no PDFs), true RazorAttention/DuoAttention (need offline retrieval-head profiling; the unprofiled approximation failed).
