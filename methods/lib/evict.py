@@ -48,3 +48,43 @@ def scatter_zero(xk: torch.Tensor, idx: torch.Tensor, T: int) -> torch.Tensor:
     out = xk.new_zeros(1, xk.shape[1], T, xk.shape[-1])
     out.scatter_(2, idx.view(1, *idx.shape, 1).expand(1, -1, -1, xk.shape[-1]), xk)
     return out
+
+
+def adakv_indices(q, k, keep: int, pool: int = 7, sink: int = 4, alpha: float = 0.2):
+    """Ada-KV head-adaptive budget (Feng et al., NeurIPS 2025; allocation logic mirrors the official
+    `update_kv_gqa` of FFY0/AdaKV): per KV head, SnapKV window scores outside the observation window are sorted;
+    the top Hkv*(keep-W) scores over ALL heads jointly decide how many tokens each head keeps; the count is then
+    blended with a uniform floor: cap_h = round(n_h*(1-alpha) + alpha*(keep-W)). Window and sink are always kept.
+    -> (idx [Hkv, Lmax] int64 padded with 0, cnt [Hkv] number of valid entries (including window/sink))."""
+    Hkv, T = k.shape[1], k.shape[2]
+    Hq, Tq = q.shape[1], q.shape[2]
+    Tq = min(Tq, T)
+    base = max(1, min(keep, T) - Tq)
+    g = Hq // Hkv
+    qq = q[:, :, -Tq:].float()
+    kk = k.float().repeat_interleave(g, dim=1)
+    logits = qq @ kk.transpose(-1, -2) / math.sqrt(qq.shape[-1])
+    pos_q = torch.arange(T - Tq, T, device=q.device).view(Tq, 1)
+    mask = torch.arange(T, device=q.device).view(1, T) > pos_q
+    p = torch.softmax(logits.masked_fill(mask, float("-inf")), dim=-1)
+    score = p.sum(dim=2).view(1, Hkv, g, T).sum(dim=2)[0]
+    if pool > 1:
+        score = F.avg_pool1d(score.unsqueeze(0), pool, stride=1, padding=pool // 2).squeeze(0)[:, :T]
+    score = score[:, :T - Tq].clone()
+    score[:, :min(sink, T - Tq)] = float("inf")
+    L = score.shape[1]
+    if base >= L:
+        idx = torch.arange(T, device=q.device).unsqueeze(0).expand(Hkv, -1).contiguous()
+        return idx, torch.full((Hkv,), T, device=q.device, dtype=torch.long)
+    srt, order = score.sort(dim=-1, descending=True)
+    top = torch.topk(srt.reshape(-1), k=Hkv * base).indices // L
+    cnt = torch.zeros(Hkv, device=q.device, dtype=torch.long).scatter_add_(0, top, torch.ones_like(top))
+    floor = int(base * alpha)
+    cap = torch.round(cnt.float() * (1 - alpha) + floor).long().clamp(1, L)
+    Lm = int(cap.max()) + Tq
+    idx = torch.zeros(Hkv, Lm, dtype=torch.long, device=q.device)
+    for h in range(Hkv):
+        sel = order[h, :cap[h]].sort().values
+        idx[h, :cap[h]] = sel
+        idx[h, cap[h]:cap[h] + Tq] = torch.arange(T - Tq, T, device=q.device)
+    return idx, cap + Tq

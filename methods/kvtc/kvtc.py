@@ -148,7 +148,7 @@ def _zwrap(obj, level):
             raw = obj.detach().cpu().contiguous().numpy().tobytes()
             z = zlib.compress(raw, level)
             if len(z) < len(raw):
-                return {"__z": torch.frombuffer(bytearray(z), dtype=torch.uint8).clone(), "shape": tuple(obj.shape)}
+                return {"__z": torch.frombuffer(bytearray(z), dtype=torch.uint8).clone().to(obj.device), "shape": tuple(obj.shape)}
         return obj
     if isinstance(obj, dict):
         return {k: _zwrap(v, level) for k, v in obj.items()}

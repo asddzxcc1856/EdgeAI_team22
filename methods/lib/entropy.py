@@ -16,7 +16,7 @@ def wrap(obj, level: int = 3):
             raw = obj.detach().cpu().contiguous().numpy().tobytes()
             z = zlib.compress(raw, level)
             if len(z) < len(raw):
-                return {"__z": torch.frombuffer(bytearray(z), dtype=torch.uint8).clone(),
+                return {"__z": torch.frombuffer(bytearray(z), dtype=torch.uint8).clone().to(obj.device),
                         "n": obj.numel(), "shape": tuple(obj.shape)}
         return obj
     if isinstance(obj, dict):

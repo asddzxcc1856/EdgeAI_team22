@@ -34,6 +34,9 @@ CONFIGS = {
     "kivi_b2_z":           K(2, zlib=3),
     "kivi_b4_z":           K(4, zlib=3),
     "kivi_b3_z":           K(3, zlib=3),
+    "adakv_r40_kivi2":     dict(select="adakv", ratio=0.40, exact=True, **K(2)),
+    "adakv_r60_kivi2":     dict(select="adakv", ratio=0.60, exact=True, **K(2)),
+    "adakv_r50_kivi4":     dict(select="adakv", ratio=0.50, exact=True, **K(4)),
     "snapkv_r40_kivi2_ex": dict(select="snapkv", ratio=0.40, exact=True, **K(2)),
     "snapkv_r50_kivi2_ex": dict(select="snapkv", ratio=0.50, exact=True, **K(2)),
     "snapkv_r30_kivi2_ex": dict(select="snapkv", ratio=0.30, exact=True, **K(2)),
@@ -85,10 +88,21 @@ XKV = {   # cross-layer SVD (xKV, ICML'26 algorithm); rank_k/rank_v per layer-gr
 }
 
 
+TURBO = {   # TurboQuant-MSE and PolarQuant-style (own reimplementations, methods/lib/turbo.py)
+    "turbo_k2v2":    dict(mode="turbo", k_bits=2, v_bits=2),
+    "turbo_k3v3":    dict(mode="turbo", k_bits=3, v_bits=3),
+    "turbo_k4v4":    dict(mode="turbo", k_bits=4, v_bits=4),
+    "turbo_k3v3_z":  dict(mode="turbo", k_bits=3, v_bits=3, zlib=3),
+    "polar_k3_3v3":  dict(mode="polar", bt=3, br=3, v_bits=3),
+    "polar_k2_2v3":  dict(mode="polar", bt=2, br=2, v_bits=3),
+}
 KVTC = ["kvtc_a0.5", "kvtc_a0.75", "kvtc_a1.0", "kvtc_a1.5", "kvtc_a2.0", "kvtc_a3.0"]   # reimplementation from paper
 
 
 def get(name: str):
+    if name in TURBO:
+        from methods.lib.turbo import make_compressor as mt
+        return mt(TURBO[name])
     if name in KVTC:
         from methods.kvtc import kvtc
         return kvtc.make_compressor(name.split("_")[1])

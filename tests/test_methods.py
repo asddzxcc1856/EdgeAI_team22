@@ -25,7 +25,8 @@ def test_registry_methods_roundtrip(name):
     s = generate_sample(spec, layers=[0, 1, 2])
     c = get(name)(None, None)
     out = c.decompress(c.compress(s.kv, s.queries, s.info))
-    for (k, v), (rk, rv) in zip(s.kv, out):
+    for (k, v), o_ in zip(s.kv, out):
+        rk, rv = o_[0], o_[1]
         if CONFIGS[name].get("exact"):
             assert rk.shape == rv.shape and rk.shape[:2] == k.shape[:2] and 1 <= rk.shape[2] <= k.shape[2] and rk.dtype == k.dtype
         else:
@@ -42,5 +43,6 @@ def test_registry_methods_on_cuda(name):
     s = generate_sample(spec, layers=[0, 1], device="cuda")
     c = get(name)(None, None)
     out = c.decompress(c.compress(s.kv, s.queries, s.info))
-    for (k, v), (rk, rv) in zip(s.kv, out):
+    for (k, v), o_ in zip(s.kv, out):
+        rk, rv = o_[0], o_[1]
         assert (rk.shape == k.shape or CONFIGS[name].get("exact")) and rk.device.type == "cuda" and torch.isfinite(rk.float()).all()

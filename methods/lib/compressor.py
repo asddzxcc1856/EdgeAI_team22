@@ -36,7 +36,11 @@ def make_compressor(cfg: dict):
                 entry = {"T": T}
                 if sel:
                     keep = max(1, int(round(T * self._layer_ratio(l, L))))
-                    if sel == "streaming":
+                    if sel == "adakv":
+                        idx, cnt = evict.adakv_indices(queries[l], k, keep)
+                        entry["cnt"] = cnt.to(torch.int32)
+                        entry["idx"] = idx.to(torch.int16)
+                    elif sel == "streaming":
                         base = evict.streaming_indices(T, keep)
                         idx = base.unsqueeze(0).expand(k.shape[1], -1).to(k.device)
                         entry["span"] = (int(base[0]), keep)     # contiguous parts; idx rebuilt on decode
@@ -44,6 +48,9 @@ def make_compressor(cfg: dict):
                         idx = evict.snapkv_indices(queries[l], k, keep).to(k.device)
                         entry["idx"] = idx.to(torch.int16)
                     k, v = evict.gather(k, idx), evict.gather(v, idx)
+                    if sel == "adakv":     # zero the padding rows (masked out at decompress)
+                        padm = (torch.arange(idx.shape[1], device=k.device)[None, :] < cnt[:, None]).view(1, -1, idx.shape[1], 1)
+                        k, v = k * padm, v * padm
                 entry["k"] = kvcodec.encode(k, "key", kb, G, R, rank, key_mode)
                 entry["v"] = kvcodec.encode(v, "value", vb, G, R, rank)
                 layers.append(entry)
@@ -56,6 +63,11 @@ def make_compressor(cfg: dict):
             for e in c["layers"]:
                 k, v = kvcodec.decode(e["k"]), kvcodec.decode(e["v"])
                 T = e["T"]
+                if sel == "adakv":
+                    cnt = e["cnt"].long()
+                    m = (torch.arange(k.shape[2], device=k.device)[None, :] < cnt[:, None]).unsqueeze(0)
+                    out.append((k, v, m))
+                    continue
                 if sel:
                     if "idx" in e:
                         idx = e["idx"].long()
