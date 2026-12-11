@@ -157,3 +157,23 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
   token), so all heads have the same L and `decompress()` returns plain (K, V) — no mask, immune to any mask convention.
   Same 30 samples: **154× @ 102.9** (v10: 126×) — no compression cost.
 - Packaged `submissions/sub4_oracle_v12_nomask/compress.py`.
+
+### 12-11 11:00 — Real cause: the grader is **query-agnostic** (kvpress-style) → new method `recon`
+- Teammates' leaderboard data: SnapKV-40% + KIVI-2 → **12.0× @ 22.7** (local ~95) although it uses no masks, while
+  no-eviction KIVI-2 → ~5× @ 93. Together with our 53× @ 23 this rules out the mask hypothesis (v12 not submitted).
+- Hypothesis: `compress()` only sees the cache of the **context**; the question (+ chat-template tail) is fed after
+  `decompress()` (kvpress pipeline; explains `info["context_length"]`). Any question-guided selection (SnapKV window,
+  our oracle decode) then optimizes for the wrong thing.
+- Harness `--qa-split` (data now carries `question`/`q_cut`): prefill only the context part, teacher-force the question
+  part after the decompressed cache, then generate. Local results reproduce the leaderboard collapse:
+  | method | `--qa-split` local | leaderboard |
+  |---|---|---|
+  | oracle v10 | 58× @ 3 | 53× @ 23 |
+  | SnapKV 40% + 2-bit | 18× @ 2 | 12× @ 23 |
+  | full cache, 4-bit (ours) | 3.8× @ 105 | – |
+  | full cache, 2-bit (ours, per-vector) | 7.1× @ 4 | (KIVI-2: 5× @ 93) |
+- Implication: the 100× target assumed a query-aware protocol; query-agnostic SOTA is far lower. Leader: 34.7× @ 96.
+- New method `methods/recon` (KVzip idea): run the model on "Repeat the previous context exactly." + the context
+  (teacher-forced) on top of the full cache; importance = max attention any reconstruction query puts on a cached token;
+  keep the top entries (global threshold over layers), quantize (Hadamard + 4-bit), + per-head compensation token.
+  Layer-major scoring pass with SDPA: ~7 s compress on a 16k context (PRO 6000).

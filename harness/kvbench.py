@@ -139,9 +139,14 @@ def greedy_decode(model, keys, vals, masks, first_token, start_pos, max_new_toke
         cache.update(keys[li], vals[li], li)
     STATE.update(mode="decode", masks=masks, mask_mode=MASK_MODE[0])
     out = []
-    tok = first_token
+    feed = list(first_token) if isinstance(first_token, (list, tuple)) else [first_token]
     pos = start_pos
     try:
+        for tk in feed[:-1]:  # teacher-forced prefix (e.g. the question in --qa-split mode), one token at a time
+            model(input_ids=torch.tensor([[tk]], device="cuda"), past_key_values=cache, use_cache=True,
+                  position_ids=torch.tensor([[pos]], device="cuda"), cache_position=torch.tensor([pos], device="cuda"))
+            pos += 1
+        tok = feed[-1]
         for _ in range(max_new_tokens):
             ids = torch.tensor([[tok]], device="cuda")
             logits = model(input_ids=ids, past_key_values=cache, use_cache=True,
@@ -204,8 +209,15 @@ def run(args, model=None, tok=None):
         if r["id"] in done:
             continue
         ids = tok(r["prompt_text"], return_tensors="pt")["input_ids"].to("cuda")
+        q_ids = None
+        if args.qa_split:
+            # kvpress-style: compress only the context part; the question part is fed after decompress
+            ids = tok(r["prompt_text"][:r["q_cut"]], return_tensors="pt")["input_ids"].to("cuda")
+            q_ids = tok(r["prompt_text"][r["q_cut"]:], add_special_tokens=False)["input_ids"]
         n = ids.shape[1]
-        if args.first_token_from_prefill:
+        if args.qa_split:
+            pre_ids = ids
+        elif args.first_token_from_prefill:
             pre_ids = ids
         else:
             pre_ids = ids[:, :-1]
@@ -232,7 +244,9 @@ def run(args, model=None, tok=None):
         t_dec = time.time() - td
         keys, vals, masks = validate_decompressed(dec, S)
         del dec, loaded
-        if args.first_token_from_prefill:
+        if args.qa_split:
+            gen = greedy_decode(model, keys, vals, masks, q_ids, n, r["max_new_tokens"])
+        elif args.first_token_from_prefill:
             # first token from uncompressed prefill logits (alternative convention)
             with torch.no_grad():
                 lg = model(input_ids=ids, logits_to_keep=1).logits
@@ -271,6 +285,8 @@ def make_parser():
     ap.add_argument("--ids", default="")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--first-token-from-prefill", action="store_true")
+    ap.add_argument("--qa-split", action="store_true",
+                    help="compress the context only; feed the question after decompress (kvpress-style protocol)")
     ap.add_argument("--mask-mode", default="interleave", choices=["interleave", "tile", "ignore"])
     ap.add_argument("--ids-full", action="store_true",
                     help="cache = prompt[:-1] but info['input_ids'] = full prompt (grader-convention hypothesis)")
