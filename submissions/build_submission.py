@@ -58,7 +58,8 @@ def build(name, out_dir):
         core = [_body("quant", []), ent,
                 _body("kvcodec", [(r"\bQ\.", ""), (r"def encode\(", "def kv_encode("), (r"def decode\(", "def kv_decode(")]),
                 _body("evict", []),
-                _body("compressor", [(r"kvcodec\.encode", "kv_encode"), (r"kvcodec\.decode", "kv_decode"),
+                *([_body("kvzip", [])] if cfg.get("select") == "obs_kvzip" else []),
+                _body("compressor", [(r"(?m)^[ ]*from \. import kvzip\n", ""), (r"\bkvzip\.", ""), (r"kvcodec\.encode", "kv_encode"), (r"kvcodec\.decode", "kv_decode"),
                                      (r"\bevict\.", ""), (r"\bentropy\.", "")])]
     parts = [
         head, *core,

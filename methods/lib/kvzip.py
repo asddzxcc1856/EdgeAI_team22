@@ -6,10 +6,13 @@ recovered from layer-0 hidden states by nearest-neighbour over RMSNorm(embedding
 import math
 
 import torch
-from transformers import DynamicCache
-from transformers.models.qwen3.modeling_qwen3 import apply_rotary_pos_emb
 
 PROMPT = "\n\nRepeat the previous context exactly:\n"
+
+
+def _rot(x):
+    h = x.shape[-1] // 2
+    return torch.cat([-x[..., h:], x[..., :h]], dim=-1)
 
 
 @torch.no_grad()
@@ -32,49 +35,46 @@ def recover_ids(model, h0):
 
 
 @torch.no_grad()
-def kvzip_scores(model, tok, ids, kv, chunk=64, piece=1024):
-    """-> {layer: [Hkv, T] scores}. kv = original [(k,v)] on any device (ids[:-1] convention: len(ids)==T)."""
-    dev = model.model.embed_tokens.weight.device
+def kvzip_scores(model, tok, ids, kv, chunk=128):
+    """-> {layer: [Hkv, T] scores}. Hand-written layer loop over the model's own modules (no HF cache / symbols needed):
+    x = embeddings of [prompt + ids]; at each layer K/V = [original cached K/V ; new K/V], causal attention for the new tokens,
+    score = max attention prob. that the repeat-queries put on the T original keys (max over queries and GQA group)."""
+    inner = model.model
+    dev = inner.embed_tokens.weight.device
     T = ids.shape[0]
     pre = tok(PROMPT, add_special_tokens=False, return_tensors="pt").input_ids[0].to(dev)
     new = torch.cat([pre, ids.to(dev)]).unsqueeze(0)
-    cache = DynamicCache()
-    for l, (k, v) in enumerate(kv):
-        cache.update(k.to(dev), v.to(dev), l)
-    torch.cuda.empty_cache()
-    scores, hooks = {}, []
-
-    def make(i):
-        def hook(attn, args, kwargs):
-            h = kwargs.get("hidden_states", args[0] if args else None)
-            cos, sin = kwargs["position_embeddings"]
-            shape = (*h.shape[:-1], -1, attn.head_dim)
-            q = attn.q_norm(attn.q_proj(h).view(shape)).transpose(1, 2)
-            kn = attn.k_norm(attn.k_proj(h).view(shape)).transpose(1, 2)
-            q, kn = apply_rotary_pos_emb(q, kn, cos, sin)
-            Kc = cache.layers[i].keys                              # original T keys + earlier repeat chunks
-            tot, n = Kc.shape[2], h.shape[1]
-            Hkv, g = Kc.shape[1], q.shape[1] // Kc.shape[1]
-            Kall = torch.cat([Kc, kn], dim=2).float().repeat_interleave(g, dim=1)
-            ar = torch.arange(tot + n, device=q.device)
-            best = scores.get(i)
-            best = torch.zeros(q.shape[1], T, device=q.device) if best is None else best.to(q.device).repeat_interleave(g, dim=0)
-            skip = max(0, len(pre) - (tot - T))                    # prompt queries are not scored
-            for s in range(skip, n, chunk):
-                e = min(n, s + chunk)
-                lg = (q[:, :, s:e].float() @ Kall.transpose(-1, -2)) / math.sqrt(q.shape[-1])
-                lg = lg.masked_fill(ar.view(1, -1) > (tot + torch.arange(s, e, device=q.device)).view(-1, 1), float("-inf"))
-                p = torch.softmax(lg, dim=-1)[0][:, :, :T]
-                best = torch.maximum(best, p.amax(dim=1))
-            scores[i] = best.view(Hkv, g, T).amax(dim=1).cpu()      # stored per KV head (max over the group)
-        return hook
-
-    for i, layer in enumerate(model.model.layers):
-        hooks.append(layer.self_attn.register_forward_pre_hook(make(i), with_kwargs=True))
-    try:
-        for s in range(0, new.shape[1], piece):                    # chunked prefill of the repeat pass (memory)
-            model(input_ids=new[:, s:s + piece], past_key_values=cache, use_cache=True, logits_to_keep=1)
-    finally:
-        for h in hooks:
-            h.remove()
+    n, npre = new.shape[1], pre.shape[0]
+    x = inner.embed_tokens(new)
+    pos = torch.arange(T, T + n, device=dev).unsqueeze(0)
+    cos, sin = inner.rotary_emb(x, pos)                                   # [1, n, D]
+    cos, sin = cos.unsqueeze(1).float(), sin.unsqueeze(1).float()
+    scores = {}
+    for i, layer in enumerate(inner.layers):
+        at = layer.self_attn
+        h = layer.input_layernorm(x)
+        shape = (1, n, -1, at.head_dim)
+        q = at.q_norm(at.q_proj(h).view(shape)).transpose(1, 2).float()
+        k = at.k_norm(at.k_proj(h).view(shape)).transpose(1, 2).float()
+        v = at.v_proj(h).view(shape).transpose(1, 2).float()
+        q, k = q * cos + _rot(q) * sin, k * cos + _rot(k) * sin
+        Hkv = k.shape[1]
+        g = q.shape[1] // Hkv
+        K = torch.cat([kv[i][0].to(dev).float(), k], dim=2).repeat_interleave(g, dim=1)
+        V = torch.cat([kv[i][1].to(dev).float(), v], dim=2).repeat_interleave(g, dim=1)
+        ar = torch.arange(T + n, device=dev)
+        best = torch.zeros(q.shape[1], T, device=dev)
+        outs = []
+        for s0 in range(0, n, chunk):
+            e = min(n, s0 + chunk)
+            lg = (q[:, :, s0:e] @ K.transpose(-1, -2)) / math.sqrt(q.shape[-1])
+            lg = lg.masked_fill(ar.view(1, -1) > (T + torch.arange(s0, e, device=dev)).view(-1, 1), float("-inf"))
+            p = torch.softmax(lg, dim=-1)
+            outs.append(p @ V)
+            if e > npre:
+                best = torch.maximum(best, p[0][:, max(0, npre - s0):, :T].amax(dim=1))
+        o = torch.cat(outs, dim=2).transpose(1, 2).reshape(1, n, -1).to(x.dtype)
+        x = x + at.o_proj(o)
+        x = x + layer.mlp(layer.post_attention_layernorm(x))
+        scores[i] = best.view(Hkv, g, T).amax(dim=1).cpu()
     return scores
