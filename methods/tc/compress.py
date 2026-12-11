@@ -38,6 +38,7 @@ AM_LR = 0.02          # Adam lr in units of the head's K/V std
 AM_LAM = 1.0          # weight of the log-mass (logsumexp) term
 AM_POSJIT = 256
 AM_MAXT = 1024        # heads keeping more entries than this are not optimized (dense heads; speed)
+AM_SELFQ = 0          # also use the last AM_SELFQ prefill queries (grader-provided `queries`, natural reading) as probes
 AM_KEYS = True        # optimize keys (else values only)
 REFIT_V = False       # re-solve kept V (ridge LS) so attention outputs of reconstruction queries match the full cache
 REFIT_NQ = 1024       # sampled reconstruction positions (x4 query heads per kv head)
@@ -160,7 +161,7 @@ def _nbytes(M, b):
 
 
 class KVCompressor:
-    query_window = 64
+    query_window = AM_SELFQ if (AM and AM_SELFQ) else 64
 
     def __init__(self, model, tokenizer):
         self.model = model
@@ -243,12 +244,15 @@ class KVCompressor:
                 H[:, c0:c1] = H[:, c0:c1] + layer.mlp(layer.post_attention_layernorm(H[:, c0:c1]))
         return smax, Qc
 
-    def _am(self, kv, Qc, keep, S, T, nraw):
+    def _am(self, kv, Qc, keep, S, T, nraw, extra=None):
         """In place: per (layer, kv-head), optimize the kept entries' K (RoPE'd) and V with Adam so that, for probe
         queries q, softmax(q C_k^T) C_v ~ softmax(q K^T) V and logsumexp(q C_k^T) ~ logsumexp(q K^T)."""
         dev = keep.device
+        qpos = S + torch.linspace(0, T - 1, Qc[0].shape[0], device=dev).long()
+        if extra is not None:                                                 # natural-reading prefill queries
+            Qc = [torch.cat([Qc[li], extra[0][li]], 0) for li in range(N_LAYERS)]
+            qpos = torch.cat([qpos, extra[1]])
         nq = Qc[0].shape[0]
-        qpos = S + torch.linspace(0, T - 1, nq, device=dev).long()
         cos0, sin0 = _rope_cs(qpos, self.inv_freq)
         g = torch.Generator(device=dev)
         g.manual_seed(0)
@@ -557,7 +561,12 @@ class KVCompressor:
             nfit = self._refit_v(kv, Qc, s >= top[ktot - 1])
         amst = {}
         if AM:
-            amst = self._am(kv, Qc, s >= top[ktot - 1], S, len(feed), nraw)
+            extra = None
+            if AM_SELFQ and queries is not None and queries[0] is not None:
+                W = queries[0].shape[2]
+                extra = ([queries[li][0].transpose(0, 1).float() for li in range(N_LAYERS)],   # [W, 32, 128]
+                         torch.arange(S - W, S, device=dev))
+            amst = self._am(kv, Qc, s >= top[ktot - 1], S, len(feed), nraw, extra)
         cos, sin = _rope_cs(torch.arange(S, device=dev), self.inv_freq)
         prev = torch.zeros_like(s, dtype=torch.bool)
         cum = 0.0
