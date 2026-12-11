@@ -1,0 +1,136 @@
+# EdgeAI KV-Cache Compression Hackathon — team progress log (branch `Jerry`)
+
+**Goal:** compression ratio ≥ 100× with performance ≥ 95 (hard requirement — below 95 a submission is not ranked).
+Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions per 8 h window (resets 00:00 / 08:00 / 16:00).
+
+## Status at a glance
+| Time (CST) | Milestone |
+|---|---|
+| 12-11 02:30 | Project set up, grader-identical venv, Qwen3-8B downloaded, proxy datasets built |
+| 12-11 03:00 | Local harness that mirrors the grader written (`harness/kvbench.py`) |
+
+## Key facts learned
+- Public leaderboard API: `http://edgeai.hackathon.cs.nycu.edu.tw/api/leaderboard` (snapshots in `results/`).
+  At 02:30 the organizer **reference baseline is 10× @ 95.0**; best team 5.6× @ 99.4. Target 100× is 10× beyond baseline.
+- Grader env (`/api/info`): Python 3.13.5, torch 2.11.0+cu128, triton 3.6.0, transformers 4.57.6, 60 s/sample, RTX 5090.
+- Scoring ("case-insensitive string match, 0–1 per question", 4k–16k tokens, fractional leaderboard values) matches
+  **RULER** `string_match_all` / `string_match_part`. So RULER is our main proxy; LongBench QA is a secondary check.
+- Compression ratio is exactly computable locally (Σ orig bytes / Σ `torch.save` bytes). Orig = 147,456 B per token.
+  100× ⇒ ≈ 1.47 KB per prompt token across 36 layers × 8 kv-heads (K+V).
+- Performance can only be estimated: it is relative to the *uncompressed* run, so we compare against our own
+  uncompressed outputs on proxy data — no gold answers of the hidden set needed.
+
+## Cluster notes
+- Use login02 (fast NFS). Compute: cp14 (4090, fast NFS), cp18 (RTX PRO 6000 Blackwell = same arch as 5090, + 3090s; slow NFS),
+  cp16 (2×3090, model staged to `/var/tmp/mctsai/EdgeAI_teman22/models`).
+- Model load over NFS takes 10–25 min, so experiments run through long-lived workers (`harness/worker.py`)
+  that load once and execute jobs from `queue/*.job`.
+
+## Layout
+- `harness/prep_data.py` — builds `data/dev.jsonl` (108) and `data/test.jsonl` (106): RULER 13 tasks × {4k,8k,16k} + LongBench QA.
+- `harness/kvbench.py` — grader re-implementation: prefill (+observe_prefill, last-W queries) → compress → torch.save size →
+  torch.load → decompress on a fresh instance → greedy decode → RULER scoring. Conservative convention: the last prompt
+  token is decoded on top of the compressed cache (first answer token already depends on compression).
+- `harness/report.py` — ratio / relative performance / per-task table vs baseline.
+- `methods/<name>/compress.py` — candidate submissions.
+
+## Experiment log
+(newest last)
+
+### 12-11 03:40 — Uncompressed baseline + first eviction results (dev, 108 samples)
+- Baseline (no compression), 4090: mean 7.9 s/sample, max 17.9 s. Qwen3-8B solves all NIAH variants; VT/CWE score ~0
+  in the no-answer-prefix format (model starts explaining and runs out of tokens) → built `data/dev_ap.jsonl` /
+  `test_ap.jsonl` with RULER's answer prefix appended to the assistant turn (80 samples each) as a second proxy.
+- SnapKV-style question-aware selection (`methods/snapquant`, bf16, no quant):
+
+  | keep frac | ratio | rel. perf |
+  |---|---|---|
+  | 10% | 9.7× | 74 |
+  | 5% | 18.7× | 61 |
+  | 2% | 42.5× | 44 |
+
+- **Failure analysis:** the model finds the needle and starts copying, then drifts (e.g. UUID `…4e32-aba4…` → `…4e57-9fc5…`).
+  Question-window attention lands on the needle *key*, not on the later value tokens that are only needed while
+  copying. → Static question-based scoring is not enough for 100×.
+
+### 12-11 04:00 — New approach: oracle-guided, self-verifying compression (`methods/oracle`)
+- `compress()` may run the model (rules §5). So: (1) greedily generate the answer with the full cache and record the
+  attention every (layer, head) pays to each prompt token; (2) build candidates keeping the smallest token sets covering
+  τ of that attention, with Hadamard + 2/4-bit packing; (3) decode again *from each candidate's decompressed cache* and
+  pick the smallest one that reproduces the full-cache output token-for-token (binary search, time-boxed).
+- Performance is defined relative to the uncompressed output, so verified reproduction ⇒ that sample scores as baseline.
+- Only prompt K/V subsets are stored (no answer tokens), decompress() does not touch the model.
+
+### 12-11 04:45 — Diagnosis of verification failures (`methods/diag`)
+- Exact reproduction is **not monotone** in the kept set (θ=0.01 passes, θ=0.001 fails on the same sample) → candidates
+  must be tested independently (linear scan), not binary-searched.
+- Quantizing *all* tokens to 2-bit breaks every sample; full 4-bit breaks some; sparse sets at 3–4 bit are fine.
+- Failures come from diffuse attention mass in middle/late layers (densifying L18–23 or L24–35 fixes them; early layers don't).
+
+### 12-11 05:10 — v4: compensation token per head (`methods/oracle`, v4)
+- For every (layer, kv-head) one synthetic K/V pair stands in for all dropped tokens: V = attention-weighted mean of the dropped
+  values seen by the oracle queries, K = least-squares fit so that q·K ≈ logsumexp of the dropped logits. Costs 0.5 KB/head.
+- Candidate scan: θ from sparse to dense (with/without compensation, 4/4 bit), then cheaper bit-widths (2/3/4 mixed).
+  Unverified samples get the densest candidate under a size cap (`CAP_RATIO`), since one bloated sample ruins the pooled ratio.
+- Copy-free two-segment attention for the 16k oracle decode (fits 24 GB GPUs; less memory on the grader too).
+- Hard samples from the diagnosis now verify at **800×–7000×**.
+
+### 12-11 05:40 — v4 (cap 40) partial dev results  ✅ above target
+| set | n | ratio | rel. perf |
+|---|---|---|---|
+| dev | 40 | 176× | 99.1 |
+| dev_ap | 41 | 299× | 100.0 |
+- ~25% of samples (long 90–128-token outputs: multiquery / multivalue / VT) don't verify exactly; they take ~88% of bytes at the cap.
+- Time: max 43–53 s/sample on 3090/4090 (limit 60 s on a 5090) → reduce `TIME_BUDGET` to 20 s.
+- Packaged `submissions/sub1_oracle_v4_cap40/compress.py` (passes upload checks).
+
+### 12-11 06:20 — Cap / time trade-off (v4 vs v5) → choose safe settings (v8)
+| variant | dev ratio | dev perf | dev_ap ratio | dev_ap perf |
+|---|---|---|---|---|
+| v4 cap 40, budget 30 s | 188× | 99.5 | 318× | 98.5 |
+| v5a cap 80, budget 20 s | 329× | **94.6** ❌ | 600× | 98.5 |
+| v5b cap 80, verify only 64 tokens (partial) | 468× | 100 | 926× | 97.7 |
+- All v5a losses are CWE (count the most common words over the *whole* context) in the verbose no-answer-prefix format:
+  aggregation tasks can't be served by a sparse cache, and at cap 80 the fallback is too sparse.
+- Decision (performance ≥ 95 is the hard constraint; hidden-set format unknown): **v8** = cap 40 with densest-candidate
+  fallback, 20 s verification budget, and a **logit-margin safety check** (a candidate only counts as verified if, at every
+  step, the reference token beats the runner-up by ≥ min(1.0, 0.5 × the uncompressed margin)) so that small numerical
+  differences in the grader's attention kernels can't flip tokens.
+
+### 12-11 04:35 — v8 results (cap 40, margin check) and the CWE problem
+| set | n | ratio | rel. perf |
+|---|---|---|---|
+| dev | 81 | 150× | 99.3 |
+| dev_ap | 80 | 259× | 98.5 |
+| test (held-out) | 46 | 113× | **94.8** ❌ |
+| test_ap (held-out) | 42 | 259× | 100 |
+- v4 (cap 40, no margin) on full dev: **198.5× @ 99.53** (108 samples).
+- The held-out verbose set loses again on **CWE** (common-word counting): the 128-token outputs list words with hallucinated
+  counts, so compression changes the counts, exact verification fails, and the capped fallback drops some words.
+
+### 12-11 04:40 — v9: content ("soft") verification for long outputs
+- For outputs ≥ 48 tokens, a candidate passes if its full decode contains every word of the uncompressed output
+  (pure numbers with ≤ 3 digits — counts — ignored; needle values like 7-digit numbers, UUIDs, variable names still required).
+  Short outputs keep exact token matching + margin check. Rationale: scoring is substring containment of the gold answer,
+  and the gold answer is (part of) the uncompressed output.
+
+### 12-11 05:05 — v9/v10 results: soft verification fixes CWE ✅ (main candidate)
+| set | v8 ratio / perf | **v9 ratio / perf** |
+|---|---|---|
+| test (held-out, verbose) | 132× / 96.2 | **153× / 98.4** |
+| dev (verbose) | 162× / 99.4 | **155× / 99.9** (92/108) |
+| test_ap (held-out, answer prefix) | 300× / 100 | **389× / 100** |
+| dev_ap (answer prefix) | 259× / 98.5 | **293× / 98.5** |
+- v10 = v9 + predictive time budget (don't start a verification try that would end past 20 s). Same quality on partial
+  runs, max sample time on a 4090 down from 47 s to 28 s (60 s limit on a 5090).
+- **Submission candidate:** `submissions/sub3_oracle_v10_soft_cap40/compress.py` (no assets.pt needed).
+- Backups: `sub2_oracle_v8_cap40_margin` (all four sets ≥ 96.2 / ≥ 132×), `sub1_oracle_v4_cap40`.
+
+### 12-11 08:25 — v10 (submission candidate `sub3`) full results
+| set | n | ratio | rel. perf | max time (4090) |
+|---|---|---|---|---|
+| test (held-out, verbose) | 106 | 148× | 98.4 | 30 s |
+| dev (verbose) | 108 | 167× | 99.4 | 28 s |
+| test_ap (held-out, answer prefix) | 80 | 286× | 101.3 | 32 s |
+| dev_ap (answer prefix) | 80 | 249× | 98.5 | 29 s |
+- v9 (no predictive time budget) for reference: 153× / 98.4, 159× / 99.9, 389× / 100, 293× / 98.5, but up to 47 s per sample.

@@ -6,3 +6,11 @@ experiments/results/*
 datasets/**/*.pt
 datasets/external/
 methods/upstream/*/
+# Jerry's harness (large / local-only files)
+models/
+data/
+logs/
+queue/
+*.pt
+!methods/**/assets.pt
+rules_readme.raw
