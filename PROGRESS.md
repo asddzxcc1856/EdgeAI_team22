@@ -125,3 +125,12 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
   runs, max sample time on a 4090 down from 47 s to 28 s (60 s limit on a 5090).
 - **Submission candidate:** `submissions/sub3_oracle_v10_soft_cap40/compress.py` (no assets.pt needed).
 - Backups: `sub2_oracle_v8_cap40_margin` (all four sets ≥ 96.2 / ≥ 132×), `sub1_oracle_v4_cap40`.
+
+### 12-11 08:25 — v10 (submission candidate `sub3`) full results
+| set | n | ratio | rel. perf | max time (4090) |
+|---|---|---|---|---|
+| test (held-out, verbose) | 106 | 148× | 98.4 | 30 s |
+| dev (verbose) | 108 | 167× | 99.4 | 28 s |
+| test_ap (held-out, answer prefix) | 80 | 286× | 101.3 | 32 s |
+| dev_ap (answer prefix) | 80 | 249× | 98.5 | 29 s |
+- v9 (no predictive time budget) for reference: 153× / 98.4, 159× / 99.9, 389× / 100, 293× / 98.5, but up to 47 s per sample.
