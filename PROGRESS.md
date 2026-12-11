@@ -306,3 +306,13 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   dev 93.4 → 93.1, test 93.4 → 94.5 → no reliable gain.
 - tc keep16 b160 (76×): dev 95.2, test 94.9. Keep-adaptive (KEEP_ALPHA 0.5): 52× / dev 96.9 / test 96.4 (worse trade).
 - Running: per-layer budgets by density (dense middle layers at 1 bit/dim, sparse at 1.5) and the mirror image.
+
+## 23:05 CST — more tc allocation experiments (all negative); leaderboard
+- Leaderboard now: #1 "200U*4" 72.17×/96.38, #2 57.94×/99.94, #3 56.11×/98.24. sub8 still ungraded; our row
+  13.44×/95.2 (a teammate KVTC variant, 16:01 CST).
+- Tiers above the 1-bit floor (3%@2.5 bit + 13%@1 bit, 72×): dev 91.3 → worse than uniform 1.25 bit (76×, 95.2).
+  Every kept token needs ≥ ~1.25 bit/dim; the worst-coded tokens set the quality.
+- Dense layers (>30% kept) at 1 bit, others 1.5: 73.7×, dev 96.4 but test 92.4 (noise ±2 on 106-sample sets).
+- Global water-filling across layers/heads in metric units: 77× → dev 46; 95× → 34. Metric scales are not
+  comparable across heads/layers; per-head fixed budgets stay.
+- Frontier (dev / test): 64× 97.0/95.8 · 76× 95.2/94.9 · 78× 93.4/93.4.

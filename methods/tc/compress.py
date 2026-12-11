@@ -31,6 +31,9 @@ KEEP_MAX = 0.5
 DENSE_THR = 1.1       # layers whose mean per-head kept fraction exceeds this use DENSE_K/DENSE_V bits per vector
 DENSE_K = 128
 DENSE_V = 128
+ALLOC_GLOBAL = False  # water-fill bits across all (layer, head) in absolute metric units (cost = vectors stored)
+GLOBAL_MAXB = 6
+LAYER_CAP = 1.0       # max kept fraction per (layer, head); excess entries of dense heads are dropped
 VNORM = 0.0           # importance *= ||v||^VNORM (value-norm aware selection)
 ZLIB = False          # zlib the packed code bytes (lossless)
 TIERS = None          # e.g. [(0.05, 256, 256), (0.10, 96, 96)]: (fraction of entries, K bits, V bits), most important
@@ -217,6 +220,18 @@ class KVCompressor:
             sel[li].scatter_(-1, idx, True)
         return sel.view_as(g).sum(-1).to(torch.uint8)
 
+    def _alloc_global(self, var, n, budget):
+        """var [36, 8, 128], n [36, 8] vectors per head -> bits [36, 8, 128]; total bits = budget * sum(n)."""
+        g = (var[..., None] * self.gain[:GLOBAL_MAXB]).flatten()           # [36*8*128*MAXB] distortion drop per vector
+        cost = n.float()[..., None, None].expand(*var.shape, GLOBAL_MAXB).flatten()
+        g = torch.where(cost > 0, g, torch.full_like(g, -1.0))
+        order = torch.argsort(g, descending=True)
+        cum = torch.cumsum(cost[order], 0)
+        take = order[cum <= float(budget) * float(n.sum())]
+        sel = torch.zeros_like(g, dtype=torch.bool)
+        sel[take] = True
+        return sel.view(*var.shape, GLOBAL_MAXB).sum(-1).to(torch.uint8)
+
     def _encode(self, getX, which, keep_tc, budget):
         """getX(li) -> [8, S, 128] fp32 (pre-RoPE K or V); keep_tc [36, 8, S] -> dict"""
         dev = keep_tc.device
@@ -231,7 +246,11 @@ class KVCompressor:
             mean[li] = mu
         mean16 = mean.half()
         sd16 = var.sqrt().clamp_min(1e-6).half()
-        bits = self._alloc(sd16.float() ** 2, budget)
+        if ALLOC_GLOBAL:
+            b0 = budget if not isinstance(budget, (list, tuple)) else sum(budget) / len(budget)
+            bits = self._alloc_global(sd16.float() ** 2, keep_tc.sum(-1), b0)
+        else:
+            bits = self._alloc(sd16.float() ** 2, budget)
         chunks = []
         for li in range(N_LAYERS):
             Y = torch.matmul(getX(li) - self.mu[which][li][:, None], self.F[which][li].transpose(1, 2))
@@ -315,6 +334,12 @@ class KVCompressor:
             cum += fr
             k = min(ktot, int(round(cum * nfree)) + nforced)
             m = (s >= top[k - 1]) & ~prev
+            if LAYER_CAP < 1.0:
+                cap = max(1, int(LAYER_CAP * S))
+                over = (m | prev).sum(-1) > cap                                  # [36, 8]
+                if bool(over.any()):
+                    kth = s.topk(cap, dim=-1).values[..., -1:]                    # per-head cap threshold
+                    m = m & ~(over[..., None] & (s < kth))
             prev = prev | m
             mt = m.clone()
             mt[..., :nraw] = False
