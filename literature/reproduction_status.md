@@ -135,3 +135,10 @@ SnapKV r40 still does NOT collapse locally (leaderboard: 22.67) -> the gap is no
 Gate scoring verified against a verbatim copy of the official `Weight.forward` on the real weights: correlation 0.9999 / 0.9946 / 0.9986 at layers 0 / 7 / 35 (differences = int8 weights + bf16).
 RULER 4K (25 q): fastkvzip_r60_kivi2 7.63 / 63.7, fastkvzip_r40_kivi2 10.83 / 44.6 -> the weak result is not a scoring bug. Differences from the official eval left undone: global non-uniform head budgets across layers (we use uniform per-head top-k), no query-aware tokens.
 Leaderboard (user-reported): v2 = kvtc_a1.5 -> CR 12.41 / Perf 99.91 (eligible). Local KVTC predictions were accurate; local eviction numbers were not (snapkv_r40_kivi2: leaderboard 22.67).
+
+## KVTC constrained optimisation (maximise CR subject to Perf >= 95) - 2026-12-11
+Knobs: bit budget (existing seed-100 assets, budgets a0.5..a3.0) and number of bf16 recent/sink tokens (`kvtc_a<budget>_w<recent>_s<sink>`).
+At 4K the bf16 tail (4 sink + 128 recent) was ~30 % of the compressed bytes. Local RULER 4K (25 q) / 8K (~18 q):
+a1.5_w128 (=v2) 10.24/101.9 | a1.5_w32 13.29/98.7 | a1.0_w32 18.92/98.7 (8K 21.68/100) | a0.75_w32 23.97/99.4 (8K 28.05/100) | a0.75_w16 26.41/100.3 (8K 29.59/100) |
+a0.5_w64 25.98/98.1 | a0.5_w32 32.58/98.1 (8K 39.92/97.5) | a1.5_w0_s0 15.04/88.6 (fails: question tokens at the end need the recent window).
+Lowering the PCA rank is largely redundant with the DP allocation (trailing groups already get 0 bits). Not yet done: layer-specific rank, re-running the DP below 0.5 bit, quantising the tail instead of keeping it bf16.

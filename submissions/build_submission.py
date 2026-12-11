@@ -30,9 +30,12 @@ def _body(name, subs):
 
 def build_kvtc(name, out_dir):
     import shutil
-    budget = name.split("_")[1]
+    parts = name.split("_")
+    budget = parts[1]
+    kw = {"w": "RECENT", "s": "SINK"}                      # name suffixes: _w<recent tokens>_s<sink tokens>
+    extra = "".join(f", {'recent' if p_[0] == 'w' else 'sink'}={int(p_[1:])}" for p_ in parts[2:] if p_[0] in kw)
     src = (ROOT / "methods" / "kvtc" / "kvtc.py").read_text()
-    src += (f"\n\n_Impl = make_compressor({budget!r})\n\n\n"
+    src += (f"\n\n_Impl = make_compressor({budget!r}{extra})\n\n\n"
             "class KVCompressor:\n    query_window = 64\n\n"
             "    def __init__(self, model=None, tokenizer=None):\n        self._impl = _Impl(model, tokenizer)\n\n"
             "    def compress(self, kv, queries, info):\n        return self._impl.compress(kv, queries, info)\n\n"
@@ -57,6 +60,8 @@ def build_puzzle(name, out_dir):
 
 
 def build(name, out_dir):
+    if name.startswith("kvtc_a"):
+        return build_kvtc(name, out_dir)
     if name in PUZZLE:
         return build_puzzle(name, out_dir)
     if name in KVTC:

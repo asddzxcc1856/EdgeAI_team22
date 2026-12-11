@@ -7,7 +7,8 @@ Score = **CR** (Σ original KV bytes / Σ `torch.save` bytes) with **Performance
 |---|---|---|---|---|
 | **v1** | KIVI 2-bit (`kivi_b2`), no eviction | `compress.py` | _not reported yet_ | diagnostic baseline |
 | **v2** | KVTC, budget 1.5 bit/coord (`kvtc_a1.5`) | `compress.py` + `assets.pt` (72 MiB) | **12.41× / 99.91** | eligible ✅ |
-| **v3** | KVTC, budget 1.25 bit/coord (`kvtc_a1.25`) | `compress.py` + `assets.pt` (72 MiB) | _to be uploaded_ | prepared |
+| **v3** | KVTC, 0.75 bit/coord, 32 bf16 recent tokens (`kvtc_a0.75_w32`) | `compress.py` + `assets.pt` (72 MiB) | _to be uploaded_ | prepared (local 4K 23.97× / 99.4, 8K 28.05× / 100.0) |
+| **v4** | KVTC, 0.5 bit/coord, 32 recent (`kvtc_a0.5_w32`) | same | _to be uploaded after v3_ | prepared (local 4K 32.58× / 98.1, 8K 39.92× / 97.5) |
 
 Local (stand-in scorer, not official) numbers are in `experiments/reports/final_report.md`. Lesson from the leaderboard:
 KVTC's local prediction (CR ≈ 10–12.5 / Perf ≈ 100) matched reality, while token-eviction methods did not

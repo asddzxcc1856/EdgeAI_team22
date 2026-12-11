@@ -141,6 +141,14 @@ def get(name: str):
     if name in KVTC:
         from methods.kvtc import kvtc
         return kvtc.make_compressor(name.split("_")[1])
+    if name.startswith("kvtc_a") and name.split("_")[1] in {k.split("_")[1] for k in KVTC}:
+        # kvtc_a1.5_w32_s4 : budget a1.5, `w` recent tokens kept bf16, `s` sink tokens kept bf16
+        from methods.kvtc import kvtc
+        parts = name.split("_")
+        kw = {"w": kvtc.RECENT, "s": kvtc.SINK}
+        for p_ in parts[2:]:
+            kw[p_[0]] = int(p_[1:])
+        return kvtc.make_compressor(parts[1], recent=kw["w"], sink=kw["s"])
     if name in OFFICIAL_NAMES:
         return _official()[name]()
     if name in XKV:

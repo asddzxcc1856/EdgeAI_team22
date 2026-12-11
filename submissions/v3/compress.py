@@ -55,7 +55,7 @@ def load_assets(path=None):
     return torch.load(path, map_location="cpu")
 
 
-def make_compressor(budget: str = "b4", assets_path=None, zl: int = 3):
+def make_compressor(budget: str = "b4", assets_path=None, zl: int = 3, sink: int = SINK, recent: int = RECENT):
     class KVCompressor:
         query_window = 64
 
@@ -91,7 +91,7 @@ def make_compressor(budget: str = "b4", assets_path=None, zl: int = 3):
                 dev = k.device
                 T = k.shape[2]
                 e = {"T": T}
-                lo, hi = min(SINK, T), max(min(SINK, T), T - RECENT)
+                lo, hi = min(sink, T), max(min(sink, T), T - recent)
                 e["k_head"], e["v_head"] = k[:, :, :lo].clone(), v[:, :, :lo].clone()
                 e["k_tail"], e["v_tail"] = k[:, :, hi:].clone(), v[:, :, hi:].clone()
                 if hi > lo:
@@ -169,7 +169,7 @@ def _zunwrap(obj):
     return obj
 
 
-_Impl = make_compressor('a1.25')
+_Impl = make_compressor('a0.75', recent=32)
 
 
 class KVCompressor:
