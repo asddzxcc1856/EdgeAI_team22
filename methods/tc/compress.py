@@ -35,6 +35,9 @@ REFIT_V = False       # re-solve kept V (ridge LS) so attention outputs of recon
 REFIT_NQ = 1024       # sampled reconstruction positions (x4 query heads per kv head)
 REFIT_RIDGE = 1e-3    # ridge weight (relative to mean diag of W^T W), shrinks toward the original V
 REFIT_MAXN = 6144     # skip heads keeping more tokens than this (dense heads)
+MASS_DUP = False      # repeat each kept entry m_h times at decode (m_h ~ 1/kept attention mass of head h) so the
+MASS_MAX = 4          #   compressed context keeps its attention share vs the exact question/generated tokens
+MASS_POW = 1.0        # m_h = round((1/mass_h) ** MASS_POW)
 EMP_LB = 99           # components with >= EMP_LB bits use per-sample fitted Lloyd levels (heavy tails), stored fp16
 EMP_IT = 10
 VM_K = 0.0            # decode-side gain on quantized levels: (1/sqrt(1-D_b))**VM (1 = variance-matching, 0 = MMSE)
@@ -233,6 +236,25 @@ class KVCompressor:
         return smax, Qc
 
     @torch.no_grad()
+    def _mass_dup(self, kv, Qc, keep):
+        """kept attention mass per (layer, kv-head) under sampled reconstruction queries -> repeat counts uint8 [36, 8]"""
+        S = keep.shape[-1]
+        scale = HD ** -0.5
+        mass = torch.ones(N_LAYERS, N_KV, device=keep.device)
+        for li in range(N_LAYERS):
+            for h in range(N_KV):
+                Q = Qc[li][:, h * GRP:(h + 1) * GRP].reshape(-1, HD)
+                p = torch.softmax((Q @ kv[li][0][0, h].float().T) * scale, -1)    # [nq, S]
+                mass[li, h] = (p * keep[li, h].float()).sum(-1).mean()
+                del p
+        cnt = keep.sum(-1).clamp_min(1)
+        m = (1.0 / mass.clamp_min(1e-3)).pow(MASS_POW).round().clamp(1, MASS_MAX)
+        m = torch.minimum(m, (S // cnt).float().clamp_min(1))
+        st = dict(mass_mean=round(float(mass.mean()), 3), mass_min=round(float(mass.min()), 3),
+                  dup_mean=round(float(m.mean()), 2))
+        return m.to(torch.uint8), st
+
+    @torch.no_grad()
     def _refit_v(self, kv, Qc, keep):
         """In place: for each (layer, kv-head), V[kept] = argmin ||softmax(Q K_I^T) V_I - softmax(Q K^T) V||^2
         + lam ||V_I - V_I^orig||^2 over sampled reconstruction queries Q (context keys only)."""
@@ -399,7 +421,7 @@ class KVCompressor:
         t0 = time.time()
         global N_QCOMP
         nq0 = N_QCOMP
-        if REFIT_V:
+        if REFIT_V or MASS_DUP:
             N_QCOMP = REFIT_NQ
         try:
             smax, Qc = self._score(kv, rep + ids[start:], S)
@@ -431,7 +453,6 @@ class KVCompressor:
         nfit = 0
         if REFIT_V:
             nfit = self._refit_v(kv, Qc, s >= top[ktot - 1])
-        del Qc
         cos, sin = _rope_cs(torch.arange(S, device=dev), self.inv_freq)
         prev = torch.zeros_like(s, dtype=torch.bool)
         cum = 0.0
@@ -456,12 +477,18 @@ class KVCompressor:
             ev.append(self._encode(lambda li: kv[li][1][0].float(), "v", mt, vbl))
             masks.append(_zpack(m))
         keep = prev
+        dup, mstat = None, {}
+        if MASS_DUP:
+            dup, mstat = self._mass_dup(kv, Qc, keep)
+        del Qc
         out = {"S": S, "nraw": nraw, "masks": masks,
                "kr": torch.stack([kv[li][0][0, :, :nraw] for li in range(N_LAYERS)]),
                "vr": torch.stack([kv[li][1][0, :, :nraw] for li in range(N_LAYERS)]),
                "k": ek, "v": ev}
+        if dup is not None:
+            out["dup"] = dup
         torch.cuda.synchronize()
-        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), nfit=nfit, lnv_mean=round(float(self._lnv.mean()), 3),
+        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), nfit=nfit, **mstat, lnv_mean=round(float(self._lnv.mean()), 3),
                                lnv_med=round(float(self._lnv.median()), 3), lnv_max=round(float(self._lnv.max()), 3), t_score=round(t1 - t0, 2),
                                t_quant=round(time.time() - t1, 2))
         return out
@@ -500,10 +527,23 @@ class KVCompressor:
             V[:, :nraw] = c["vr"][li].float()
             L = max(int(cnt[li].max()), 1)
             order = torch.argsort((~keep[li]).to(torch.int8), dim=-1, stable=True)[:, :L]   # kept positions first
+            if "dup" in c:                                                    # repeat kept entries m_h times
+                m = c["dup"][li].long()
+                cl = (cnt[li] * m).tolist()
+                L = max(max(cl), 1)
+                od = torch.zeros(N_KV, L, dtype=torch.long, device=dev)
+                for h in range(N_KV):
+                    n_h = int(cnt[li][h])
+                    if n_h:
+                        od[h, :cl[h]] = order[h, :n_h].repeat(int(m[h]))
+                order = od
+                cntl = torch.tensor(cl, device=dev)
+            else:
+                cntl = cnt[li]
             Kc = torch.gather(K, 1, order[..., None].expand(-1, -1, HD))
             Vc = torch.gather(V, 1, order[..., None].expand(-1, -1, HD))
             del K, V
-            M = torch.arange(L, device=dev)[None, :] < cnt[li][:, None]
+            M = torch.arange(L, device=dev)[None, :] < cntl[:, None]
             Kc[~M] = 0
             Vc[~M] = 0
             if bool(M.all()):

@@ -240,7 +240,11 @@ def run(args, model=None, tok=None):
         torch.cuda.synchronize()
         ts = time.time()
         kv, queries, W = prefill(model, comp_c, pre_ids)
-        info = {"input_ids": (ids if args.ids_full else pre_ids).clone(), "context_length": S, "query_window": W}
+        info_ids = (ids if args.ids_full else pre_ids).clone()
+        if args.qa_split and args.ids_with_q:
+            # hypothesis: cache = context only, but info["input_ids"] = context + question (+ chat-template tail)
+            info_ids = torch.cat([pre_ids, torch.tensor([q_ids], device=pre_ids.device)], 1)
+        info = {"input_ids": info_ids, "context_length": S, "query_window": W}
         tc = time.time()
         compressed = comp_c.compress(kv, queries, info)
         assert count_hooks(model) == 0, "hooks left after compress"
@@ -304,6 +308,8 @@ def make_parser():
     ap.add_argument("--qa-split", action="store_true",
                     help="compress the context only; feed the question after decompress (kvpress-style protocol)")
     ap.add_argument("--mask-mode", default="interleave", choices=["interleave", "tile", "ignore"])
+    ap.add_argument("--ids-with-q", action="store_true",
+                    help="with --qa-split: info['input_ids'] = context + question tokens (cache = context only)")
     ap.add_argument("--ids-full", action="store_true",
                     help="cache = prompt[:-1] but info['input_ids'] = full prompt (grader-convention hypothesis)")
     return ap
