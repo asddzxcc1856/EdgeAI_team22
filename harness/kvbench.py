@@ -29,6 +29,7 @@ EOS_IDS = {151645, 151643}
 
 _ORIG_SDPA = getattr(ALL_ATTENTION_FUNCTIONS["sdpa"], "_orig", ALL_ATTENTION_FUNCTIONS["sdpa"])
 STATE = {"mode": None}
+MASK_MODE = ["interleave"]  # how decode expands the [1,8,L] mask to 32 query heads (grader-convention tests)
 
 
 def _patched_attention(module, query, key, value, attention_mask, **kw):
@@ -45,7 +46,11 @@ def _patched_attention(module, query, key, value, attention_mask, **kw):
             full = torch.ones(1, N_KV, ltot, dtype=torch.bool, device=key.device)
             full[..., :l] = m
             groups = query.shape[1] // N_KV
-            attention_mask = full.repeat_interleave(groups, dim=1)[:, :, None, :].expand(-1, -1, query.shape[2], -1)
+            mm = STATE.get("mask_mode", "interleave")
+            if mm == "ignore":
+                full[:] = True
+            exp = full.repeat(1, groups, 1) if mm == "tile" else full.repeat_interleave(groups, dim=1)
+            attention_mask = exp[:, :, None, :].expand(-1, -1, query.shape[2], -1)
     return _ORIG_SDPA(module, query, key, value, attention_mask, **kw)
 
 
@@ -132,7 +137,7 @@ def greedy_decode(model, keys, vals, masks, first_token, start_pos, max_new_toke
     cache = DynamicCache()
     for li in range(N_LAYERS):
         cache.update(keys[li], vals[li], li)
-    STATE.update(mode="decode", masks=masks)
+    STATE.update(mode="decode", masks=masks, mask_mode=MASK_MODE[0])
     out = []
     tok = first_token
     pos = start_pos
@@ -168,6 +173,7 @@ def load_model(path):
 
 
 def run(args, model=None, tok=None):
+    MASK_MODE[0] = getattr(args, "mask_mode", "interleave")
     if model is None:
         model, tok = load_model(args.model)
     if args.method == "baseline":
@@ -265,6 +271,7 @@ def make_parser():
     ap.add_argument("--ids", default="")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--first-token-from-prefill", action="store_true")
+    ap.add_argument("--mask-mode", default="interleave", choices=["interleave", "tile", "ignore"])
     ap.add_argument("--ids-full", action="store_true",
                     help="cache = prompt[:-1] but info['input_ids'] = full prompt (grader-convention hypothesis)")
     return ap

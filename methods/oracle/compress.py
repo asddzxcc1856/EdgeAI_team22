@@ -32,6 +32,7 @@ MARGIN = 0.0       # >0: accept a candidate only if every step's logit margin >=
 MARGIN_REL = 0.5
 SOFT_MIN_LEN = 0   # >0: outputs at least this long are verified by content (all reference words present, short numbers
                    #     ignored) instead of exact token match
+UNIFORM = False    # True: every head of a layer keeps the same tokens, so decompress returns no mask at all
 FALLBACK_PICK = "match"  # unverified samples: "match" (longest reproduced prefix) | "dense" (densest under cap)
 CAP_RATIO = 0      # if >0: never spend more than orig/CAP_RATIO bytes on a sample (best unverified candidate instead)
 CRITS = ("tau", "thr")
@@ -223,6 +224,8 @@ class KVCompressor:
         bufs = []
         for K, V, M in layers:
             L = K.shape[2]
+            if M is not None and bool(M.all()):
+                M = None
             if M is None and L > SEG_MIN:
                 # segment mode: keep the prompt K/V as-is (no copy); generated tokens go to a small buffer
                 kb = torch.empty(1, N_KV, n_steps, HD, dtype=torch.bfloat16, device=dev)
@@ -384,7 +387,10 @@ class KVCompressor:
 
         def keep_mask(thr):
             if thr not in kcache:
-                kcache[thr] = (s >= thr) | top_min | forced
+                k = (s >= thr) | top_min | forced
+                if UNIFORM:  # same token set for all heads of a layer -> no padding, no mask needed
+                    k = k.any(1, keepdim=True).expand(-1, N_KV, -1)
+                kcache[thr] = k
             return kcache[thr]
 
         def est_bytes(thr, kb, vb, comp):
@@ -486,4 +492,5 @@ class KVCompressor:
     # ------------------------------------------------------------------ decompress
     @torch.no_grad()
     def decompress(self, c):
-        return _unpack(c)
+        # omit the mask where every head sees every position (always the case with UNIFORM)
+        return [(K, V) if bool(M.all()) else (K, V, M) for K, V, M in _unpack(c)]

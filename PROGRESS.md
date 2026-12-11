@@ -147,3 +147,13 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
   kvpress-style "question after compressed context" protocol); if `len == S`, keep the old behaviour.
 - Testing: harness flag `--ids-full` emulates that convention; v10 vs v11 under it, and v11 under both older conventions.
 - Leaderboard now: best passing 34.7× @ 96.0.
+
+### 12-11 09:50 — Root cause candidate: per-head **mask** handling on the grader → v12 (mask-free)
+- `--ids-full` convention test: v10 still 151× @ 94.6 (43 samples) → does *not* explain 23. (v11 fix kept anyway.)
+- Mask-convention test (v10, first 30 test samples): if the decoder expands the [1,8,L] mask to the 32 query heads by
+  **tiling** instead of repeat_interleave → **70 perf, 13% exact** (collapse; harder leaderboard questions → 23 plausible).
+  Ignoring the mask → 104 (zero-padded keys are harmless).
+- **v12** = v11 + `UNIFORM=True`: every head of a layer keeps the union of the selected tokens (+ its own compensation
+  token), so all heads have the same L and `decompress()` returns plain (K, V) — no mask, immune to any mask convention.
+  Same 30 samples: **154× @ 102.9** (v10: 126×) — no compression cost.
+- Packaged `submissions/sub4_oracle_v12_nomask/compress.py`.
