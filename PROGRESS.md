@@ -251,3 +251,12 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
 - Precision beats coverage (keeping more tokens at fewer bits is worse); K below ~128 bits collapses.
 - Entropy coding checked offline: per-component Lloyd + water-filling is already ≈ ECSQ; zlib adds ~20% → not useful.
 - Next: b160, unweighted-PCA K basis (K metric may undervalue directions), full dev/test of b192 (submission candidate).
+
+## 17:55 CST — calibration against teammates' v2 + leaderboard
+- Leaderboard now: #1 56.11×/98.24, #2 51.01×/99.99, #3 44.01×/96.52, #4 34.72×/96.02; us (v2) 12.41×/99.91 (#20).
+- Teammates' v2 (KVTC 1.5 bit, no eviction) on our qa-split harness: dev 13.1×/102.9, test-40 14.0×/101.1
+  vs grader 99.91 → local harness agrees with the grader, perhaps 1–3 points optimistic.
+- Full dev (108): recon f13b3 37.3×/95.7 · tc b256 59.2×/95.5 · tc b224 len-adaptive 60.0×/95.0 ·
+  tc b192 len-adaptive 63.9×/95.0 · tc b192 78.2×/93.4. Full test: tc b192 78.1×/93.4.
+- With 13% eviction, dev perf saturates at ~95–96 regardless of bits → eviction is the limit now (cwe, ruler qa).
+- sub7_tc_keep13_2bit packaged (compress.py + 36 MiB assets.pt): would be #1 at ~59× if it passes; marginal.

@@ -23,6 +23,9 @@ from transformers.models.qwen3.modeling_qwen3 import apply_rotary_pos_emb
 KEEP = 0.13           # fraction of (layer, kv-head, token) entries kept, besides forced tokens
 K_BUDGET = 192        # bits per kept K vector (128 dims)
 V_BUDGET = 192        # bits per kept V vector
+LEN_ALPHA = 0.0       # budgets scale by (LEN_REF / S) ** LEN_ALPHA (short contexts are cheap in the pooled ratio)
+LEN_REF = 16000
+B_MAX = 384
 TIERS = None          # e.g. [(0.05, 256, 256), (0.10, 96, 96)]: (fraction of entries, K bits, V bits), most important
                       # first; None = [(KEEP, K_BUDGET, V_BUDGET)]
 MAXB = 8
@@ -276,6 +279,8 @@ class KVCompressor:
         nfree = N_LAYERS * N_KV * max(0, S - int(forced.sum()))
         nforced = int(forced.sum()) * N_LAYERS * N_KV
         tiers = TIERS or [(KEEP, K_BUDGET, V_BUDGET)]
+        sc = (LEN_REF / S) ** LEN_ALPHA if LEN_ALPHA else 1.0
+        tiers = [(f, min(B_MAX, int(round(kb * sc))), min(B_MAX, int(round(vb * sc)))) for f, kb, vb in tiers]
         flat = s.flatten()
         ktot = min(flat.numel(), int(round(sum(t[0] for t in tiers) * nfree)) + nforced)
         top = flat.topk(max(1, ktot)).values
