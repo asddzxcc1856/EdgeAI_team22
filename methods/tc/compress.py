@@ -31,6 +31,14 @@ KEEP_MAX = 0.5
 DENSE_THR = 1.1       # layers whose mean per-head kept fraction exceeds this use DENSE_K/DENSE_V bits per vector
 DENSE_K = 128
 DENSE_V = 128
+AM = False            # attention-matching compaction: optimize kept K/V entries (per head) so attention outputs and
+AM_NQ = 2048          #   log-mass over probe queries match the full cache; probe queries = reconstruction queries
+AM_IT = 100           #   re-rotated to generation positions S..S+AM_POSJIT
+AM_LR = 0.02          # Adam lr in units of the head's K/V std
+AM_LAM = 1.0          # weight of the log-mass (logsumexp) term
+AM_POSJIT = 256
+AM_MAXT = 1024        # heads keeping more entries than this are not optimized (dense heads; speed)
+AM_KEYS = True        # optimize keys (else values only)
 REFIT_V = False       # re-solve kept V (ridge LS) so attention outputs of reconstruction queries match the full cache
 REFIT_NQ = 1024       # sampled reconstruction positions (x4 query heads per kv head)
 REFIT_RIDGE = 1e-3    # ridge weight (relative to mean diag of W^T W), shrinks toward the original V
@@ -235,6 +243,97 @@ class KVCompressor:
                 H[:, c0:c1] = H[:, c0:c1] + layer.mlp(layer.post_attention_layernorm(H[:, c0:c1]))
         return smax, Qc
 
+    def _am(self, kv, Qc, keep, S, T, nraw):
+        """In place: per (layer, kv-head), optimize the kept entries' K (RoPE'd) and V with Adam so that, for probe
+        queries q, softmax(q C_k^T) C_v ~ softmax(q K^T) V and logsumexp(q C_k^T) ~ logsumexp(q K^T)."""
+        dev = keep.device
+        nq = Qc[0].shape[0]
+        qpos = S + torch.linspace(0, T - 1, nq, device=dev).long()
+        cos0, sin0 = _rope_cs(qpos, self.inv_freq)
+        g = torch.Generator(device=dev)
+        g.manual_seed(0)
+        cos1, sin1 = _rope_cs(S + torch.randint(0, AM_POSJIT, (nq,), device=dev, generator=g), self.inv_freq)
+        perm = torch.randperm(nq * GRP, device=dev, generator=g)
+        nval = max(1, (nq * GRP) // 10)
+        vi, ti = perm[:nval], perm[nval:]
+        scale = HD ** -0.5
+        tf32 = torch.backends.cuda.matmul.allow_tf32
+        torch.backends.cuda.matmul.allow_tf32 = True
+        l0s, l1s, v0s, v1s = [], [], [], []
+        try:
+            for li in range(N_LAYERS):
+                Q = Qc[li]                                                    # [nq, 32, 128] RoPE'd at qpos
+                Qp = Q * cos0[:, None] - _rot_half(Q) * sin0[:, None]
+                Q = (Qp * cos1[:, None] + _rot_half(Qp) * sin1[:, None]).view(nq, N_KV, GRP, HD)
+                q = Q.permute(1, 0, 2, 3).reshape(N_KV, nq * GRP, HD).contiguous()   # [8, n, 128]
+                K = kv[li][0][0].float()                                      # [8, S, 128]
+                V = kv[li][1][0].float()
+                cnt = keep[li].sum(-1) * (keep[li].sum(-1) <= AM_MAXT)        # [8]; dense heads skipped (cnt 0)
+                Tm = int(cnt.max())
+                if Tm == 0:
+                    continue
+                kl = keep[li] & (cnt > 0)[:, None]
+                order = torch.argsort((~kl).to(torch.int8), dim=-1, stable=True)[:, :Tm]   # kept first
+                valid = torch.arange(Tm, device=dev)[None, :] < cnt[:, None]  # [8, Tm]
+                n = q.shape[1]
+                lse = torch.empty(N_KV, n, device=dev)
+                O = torch.empty(N_KV, n, HD, device=dev)
+                with torch.no_grad():
+                    for h in range(N_KV):
+                        lg = (q[h] @ K[h].T) * scale
+                        lse[h] = torch.logsumexp(lg, -1)
+                        O[h] = torch.softmax(lg, -1) @ V[h]
+                        del lg
+                    on = (O[:, ti] ** 2).sum(-1).mean(-1).clamp_min(1e-12)    # [8]
+                    onv = (O[:, vi] ** 2).sum(-1).mean(-1).clamp_min(1e-12)
+                    sk = K.std(dim=(1, 2))[:, None, None]
+                    sv = V.std(dim=(1, 2))[:, None, None]
+                    Ck0 = torch.gather(K, 1, order[..., None].expand(-1, -1, HD))
+                    Cv0 = torch.gather(V, 1, order[..., None].expand(-1, -1, HD))
+                    free = (valid & (order >= nraw)).float()[..., None]       # raw sink entries stay exact
+                    act = (cnt > 0).float()                                   # heads being optimized
+                    negm = torch.zeros(N_KV, 1, Tm, device=dev).masked_fill(~valid[:, None, :] & (cnt > 0)[:, None, None],
+                                                                            float("-inf"))
+                dk = torch.zeros_like(Ck0, requires_grad=True)
+                dv = torch.zeros_like(Cv0, requires_grad=True)
+                opt = torch.optim.Adam([dk, dv] if AM_KEYS else [dv], lr=AM_LR)
+
+                def loss_on(sel, norm):
+                    Ck = Ck0 + sk * dk * free
+                    Cv = Cv0 + sv * dv * free
+                    lgc = torch.matmul(q[:, sel], Ck.transpose(1, 2)) * scale + negm
+                    o = torch.matmul(torch.softmax(lgc, -1), Cv)
+                    e = ((o - O[:, sel]) ** 2).sum(-1).mean(-1) / norm
+                    m = ((torch.logsumexp(lgc, -1) - lse[:, sel]) ** 2).mean(-1)
+                    per = (e + AM_LAM * m) * act
+                    return per.sum(), per[act > 0]
+
+                with torch.enable_grad():
+                    for it in range(AM_IT):
+                        opt.zero_grad(set_to_none=True)
+                        L, per = loss_on(ti, on)
+                        if it == 0:
+                            l0s += per.tolist()
+                            with torch.no_grad():
+                                v0s += loss_on(vi, onv)[1].tolist()
+                        L.backward()
+                        opt.step()
+                with torch.no_grad():
+                    l1s += loss_on(ti, on)[1].tolist()
+                    v1s += loss_on(vi, onv)[1].tolist()
+                    Ck = (Ck0 + sk * dk * free).to(kv[li][0].dtype)
+                    Cv = (Cv0 + sv * dv * free).to(kv[li][1].dtype)
+                    for h in range(N_KV):
+                        c = int(cnt[h])
+                        if c:
+                            kv[li][0][0, h, order[h, :c]] = Ck[h, :c]
+                            kv[li][1][0, h, order[h, :c]] = Cv[h, :c]
+                del dk, dv, opt, O, lse, q, K, V
+        finally:
+            torch.backends.cuda.matmul.allow_tf32 = tf32
+        mean = lambda x: round(sum(x) / max(len(x), 1), 4)
+        return dict(am_train0=mean(l0s), am_train1=mean(l1s), am_val0=mean(v0s), am_val1=mean(v1s))
+
     @torch.no_grad()
     def _mass_dup(self, kv, Qc, keep):
         """kept attention mass per (layer, kv-head) under sampled reconstruction queries -> repeat counts uint8 [36, 8]"""
@@ -423,8 +522,11 @@ class KVCompressor:
         nq0 = N_QCOMP
         if REFIT_V or MASS_DUP:
             N_QCOMP = REFIT_NQ
+        if AM:
+            N_QCOMP = AM_NQ
         try:
-            smax, Qc = self._score(kv, rep + ids[start:], S)
+            feed = rep + ids[start:]
+            smax, Qc = self._score(kv, feed, S)
         finally:
             N_QCOMP = nq0
         torch.cuda.synchronize()
@@ -453,6 +555,9 @@ class KVCompressor:
         nfit = 0
         if REFIT_V:
             nfit = self._refit_v(kv, Qc, s >= top[ktot - 1])
+        amst = {}
+        if AM:
+            amst = self._am(kv, Qc, s >= top[ktot - 1], S, len(feed), nraw)
         cos, sin = _rope_cs(torch.arange(S, device=dev), self.inv_freq)
         prev = torch.zeros_like(s, dtype=torch.bool)
         cum = 0.0
@@ -488,7 +593,7 @@ class KVCompressor:
         if dup is not None:
             out["dup"] = dup
         torch.cuda.synchronize()
-        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), nfit=nfit, **mstat, lnv_mean=round(float(self._lnv.mean()), 3),
+        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), nfit=nfit, **mstat, **amst, lnv_mean=round(float(self._lnv.mean()), 3),
                                lnv_med=round(float(self._lnv.median()), 3), lnv_max=round(float(self._lnv.max()), 3), t_score=round(t1 - t0, 2),
                                t_quant=round(time.time() - t1, 2))
         return out
