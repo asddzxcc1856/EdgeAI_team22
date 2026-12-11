@@ -394,3 +394,132 @@ on the hard task mix is not supported by any published result:**
 - Sub-1-bit VQ without eviction loses ≥15% on LongBench.
 
 Treat 200x as a stretch goal and aim the next grader submissions at about 90–110x with clear margin above 95.
+
+## 5. Selection experiments (2026-12-12, methods/sel)
+
+Context: the KEEP = 0.16 loss on `data/hard.jsonl` comes entirely from token selection. With near-lossless coding
+(K_BUDGET = V_BUDGET = 512, capped at 384 bits/vector = 3 bits/dim), KVzip-16% scores the same as sub8. The aim
+here is a question-agnostic selection that does clearly better at 12–16% keep.
+
+Code: `methods/sel/compress.py` is a copy of `methods/tc` with extra selection options.
+- `SCORER`:
+  - `single`: tc's one-pass repeat.
+  - `chunk`: official KVzip. Per-2000-token chunk, prompt "Repeat the part of the previous context exactly,
+    starting with" plus the 8 previous tokens. The softmax for scoring runs over sink + own chunk + feed only.
+  - `chunkg`: chunked, but with the softmax over the whole cache.
+- `AGG`: max | mean (sum over reconstruction queries) | mix.
+- `KV2_ALPHA`: KV²-style KeyDiff-chosen tokens re-fed after the cache; that share of the budget goes to entries
+  not already in KVzip's top.
+- `SMOOTH_*`: neighbour smoothing.
+- `BUDGET`: global | layer | head.
+- `HEAD_W`: calibrated per-(layer, head) multipliers.
+
+Screening tool: `methods/sel/screen.py` / `screen2.py` (script jobs) and `methods/sel/analyze_screen.py`.
+- For each hard sample, every selection mask is applied to the *bf16* cache (no quantization).
+- The question plus the uncompressed model's own answer (first 48 tokens, from `results/hard_baseline.jsonl`) is
+  teacher-forced.
+- Reported per variant: excess NLL/token vs the full cache; the share of samples with excess > 0.05 ("bad");
+  and the argmax-agreement prefix (full cache: 92%).
+- One pass over all 110 samples takes about 25 min per shard and evaluates about 20 masks. It is far less noisy
+  than string-match runs.
+
+### 5.1 Screening results (excess NLL ×100 vs full cache, lower = better; 105–110 samples, 16% keep unless noted)
+
+Rounds 1–2 used the first 48 answer tokens; round 3 used 128. Columns: 2wiki / hotpot / passage_retrieval /
+cwe / fwe / qa_1 / qa_2 / ALL / bad% / prefix%.
+
+| variant | 2wiki | hotpot | passage | cwe | fwe | qa_1 | qa_2 | ALL | bad | prefix |
+|---|---|---|---|---|---|---|---|---|---|---|
+| KVzip single-pass (tc) 16% (r2) | 15.6 | 56.2 | 172.4 | 10.1 | 14.3 | 110.5 | 27.2 | 38.4 | 33.6 | 67.6 |
+| KVzip single-pass 25% (r2) | 8.9 | 21.9 | 0 | −0.1 | 3.8 | 5.2 | 19.1 | 6.9 | 20.0 | 78.2 |
+| **chunked KVzip, local softmax, mean agg (chunk_mean)** (r2) | 9.1 | 15.2 | −0.1 | 4.1 | 26.1 | 35.8 | 18.2 | **13.5** | 26.4 | 79.1 |
+| chunk_mean 13% / 10% / 20% (r2) | – | – | – | – | – | – | – | 26.2 / 48.9 / 8.5 | 40.9 / 58.2 / 20.0 | 70.2 / 56.9 / 84.1 |
+| chunked KVzip, max agg (official) (r1) | 43.9 | 48.6 | 0 | 8.7 | 22.8 | 105.1 | 30.9 | 28.6 | 35.5 | 68.1 |
+| chunked, whole-cache softmax, mean (chunkg_mean) (r2) | 8.3 | 13.9 | −0.1 | 6.6 | 15.0 | 107.1 | 14.9 | 19.2 | 28.2 | 79.8 |
+| single-pass, mean agg (r2) | 6.8 | 22.5 | −0.1 | 6.6 | 28.1 | 95.6 | 28.2 | 22.8 | 31.8 | 80.5 |
+| KV² only (KeyDiff proxy queries) (r1) | 47.5 | 44.3 | 0.3 | 2.9 | 23.5 | 279.9 | 105.5 | 60.5 | 38.2 | 71.8 |
+| single + KV² α = 0.3 / 0.5 / 0.7 (r1) | – | – | – | – | – | – | – | 20.6 / 23.6 / 21.3 | 32.7 / 33.6 / 30.9 | 69.7 / 72.3 / 75.3 |
+| chunk_mean + KV² α = 0.3 / 0.5 (r2) | – | – | – | – | – | – | – | 24.8 / 31.7 | 35.5 / 33.6 | 72.9 / 72.1 |
+| neighbour smoothing (max r=1 / avg r=2) (r1) | – | – | – | – | – | – | – | 21.3 / 20.4 (chunk max base 28.6) | 36–38 | 57–65 |
+| per-layer / per-head equal budgets (r1) | – | – | – | – | – | – | – | 53.5 / 86.3 | 51 / 70 | 66 / 49 |
+| calibrated head multipliers (full / ×0.5 / ×0.25) (r2/r3) | – | – | – | – | – | – | – | 106.9 / 18.9 / 21.1 (r3 base 27.5) | 66 / 39 / 44 | 57 / 65 / 65 |
+| **union: max percentile rank of single and chunk_sum** (r3) | 18.4 | 8.4 | 0 | 7.5 | 20.6 | 28.4 | 18.9 | **13.2** (base 27.5) | 31.4 (base 40.0) | 72.4 (base 61.1) |
+| union single ∪ chunkg_sum / ∪ kv2 / ∪ chunk_sum ∪ kv2 / ∪ chunk_max (r3) | – | – | – | – | – | – | – | 14.7 / 25.1 / 15.8 / 28.5 | 32–42 | 60–71 |
+
+Screening conclusions:
+- Two changes to KVzip matter:
+  - **Chunked reconstruction with KVzip's local softmax** (sink + own chunk + feed, as in the official code).
+  - **Summing** reconstruction attention instead of taking the max.
+- Together (chunk_mean) they halve or third the 16% proxy loss, from 38 to 13.5. That is about the level of plain
+  KVzip at 20–25%. The gain comes from passage_retrieval (172 → 0), qa_1 (110 → 36), and hotpot (56 → 15).
+- KV²-style re-fed KeyDiff tokens, smoothing, per-layer or per-head budgets, and the calibrated head multipliers
+  do not help. Union with KV² only helps when the base is single-pass max.
+- Calibrated head multipliers, the coordinator's DuoAttention-style idea, were tested as follows:
+  - Calibration: 81 fresh RULER/LongBench rows not in dev/test/hard; `methods/sel/calib_heads.py`.
+  - Fit: per-head kept counts of top-k(s·w) matched to those of the question+answer-attention oracle at 16%.
+  - The fit raised in-sample oracle-mass coverage from 0.51 to 0.63.
+  - On the held-out hard set it made things much worse: ALL 38 → 107 in round 2. Shrunk versions are about
+    neutral.
+  - The oracle shifts budget to early layers (layer 0 wants 41%), which the generation does not reward.
+- Caveat: the teacher-forced proxy is blind to RULER **cwe**. There, the score depends on whether the model picks
+  the terse "After analyzing the list, the most frequent words are: …" path or the verbose "1. List all the
+  words…" path, which runs out of the 120-token budget.
+
+### 5.2 Real runs on data/hard.jsonl (110 samples, qa-split, K = V budget 512, so selection only)
+
+| run | config | ratio | perf | Δ vs KVzip-16 |
+|---|---|---|---|---|
+| hard_k16b512 (tc KVzip single-pass) | KEEP 0.16 | 32.46 | 85.56 | – |
+| hard_sel_singles64 (control) | single-pass + first 64 tokens forced | 31.43 | 84.68 | −0.9 |
+| hard_sel_chmean | chunk + mean, KEEP 0.16 | 32.48 | 85.17 | −0.4 (cwe 3.3 → 1.3; qa +2, passage +1) |
+| **hard_sel_chmeans64** | **chunk + mean + N_SINK 64, KEEP 0.16** | **31.45** | **90.84** | **+5.3** |
+| hard_sel_chmeans64k13 | same, KEEP 0.13 | 38.15 | 86.28 | +0.7 at +18% ratio (multikey_3 6 → 3, multivalue 11.25 → 9.25) |
+| **hard_sel_uscs64k13** | **union(single, chunk_sum) + N_SINK 64, KEEP 0.13** | **38.16** | **88.86** | **+3.3 at +18% ratio** |
+| hard_sel_chmean20 | chunk + mean, KEEP 0.20 | 26.12 | 88.78 | +3.2 (cwe 2.6) |
+| hard_k25b512 (ceiling) | KVzip KEEP 0.25 | 20.97 | 90.70 | +5.1 |
+| hard_k35b512 (ceiling) | KVzip KEEP 0.35 | 15.05 | 99.80 | +14.2 |
+
+Per task (sums; baseline / KVzip-16 / chmeans64 / chmeans64-13% / union-13% / KVzip-25%):
+
+| task | baseline | KVzip-16 | chmeans64 | chmeans64-13% | union-13% | KVzip-25% |
+|---|---|---|---|---|---|---|
+| 2wikimqa | 6 | 5 | 6 | 5 | 5 | 5 |
+| hotpotqa | 3 | 2 | 3 | 4 | 1 | 2 |
+| passage_retrieval | 8 | 7 | 8 | 8 | 8 | 8 |
+| triviaqa | 8 | 8 | 8 | 8 | 8 | 8 |
+| cwe | 6.4 | 3.3 | 3.0 | 3.9 | 5.5 | 5.8 |
+| fwe | 17 | 16.67 | 16.67 | 15.67 | 16.0 | 17 |
+| niah_multikey_3 | 6 | 6 | 6 | 3 | 6 | 6 |
+| niah_multivalue | 12 | 11.25 | 11.0 | 9.25 | 10.5 | 11.75 |
+| qa_1 | 10 | 7 | 8 | 8 | 8 | 8 |
+| qa_2 | 8 | 6 | 7 | 8 | 7 | 5 |
+
+Findings:
+- **Winner at 16%: `methods/sel__chmeans64`.** It uses the official-KVzip chunked reconstruction (2000-token chunks,
+  "Repeat the part of the previous context exactly, starting with" + 8 previous tokens), softmax restricted to
+  sink + own chunk + feed, scores **summed** over reconstruction queries (not max), and the first 64 context tokens
+  forced in all heads.
+  - Score: 90.8 vs 85.6 for KVzip-16, which matches the KVzip-25% ceiling (90.7) at 1.5x its ratio.
+  - It gains on every QA task (2wiki +1, hotpot +1, passage +1, qa_1 +1, qa_2 +1) and is neutral on
+    cwe, fwe, and needles.
+- The 64 forced leading tokens are needed only by the chunk scorer. Without them, cwe falls from 3.3 to 1.3: the
+  model takes the verbose "1. List all the words…" path and runs out of tokens. With single-pass KVzip they change
+  nothing (84.7).
+  - The diagnostic (`methods/sel/diag_cwe.py`) shows both scorers keep about 32% of the first 64 tokens, but
+    chunk_mean puts 2x more budget in layers 0–5 and less in 30–35.
+- At 13%, the chunk scorer loses multi-key needles. The **union with single-pass max** (max of the two
+  percentile ranks) restores them and recovers cwe: 88.9 at 38.2x, beating KVzip-16 on both quality and ratio.
+- Compress time (24 GB worker GPUs, 16k context):
+
+  | method | compress time |
+  |---|---|
+  | KVzip single-pass | 19.9 s |
+  | chmeans64 | 8.3 s (the chunked local softmax is cheaper) |
+  | union | 33 s (both passes) |
+
+  Expect roughly half of these on the RTX 5090. The union is the only one near the 60 s budget.
+- Did not help: KV²-style KeyDiff re-feeding (alone or mixed), neighbour smoothing, per-layer or per-head equal
+  budgets, whole-cache softmax with chunked prompts (worse on qa_1), and calibrated per-head multipliers (see
+  §5.1).
+- Noise: ±3 points per run. The +5.3 at 16% and the 13% union result are each a single run. Confirm them on
+  data/dev+test or the grader before relying on them.
