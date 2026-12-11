@@ -38,3 +38,4 @@ remote: Please ask the owner to check their account.
 fatal: 無法存取 'https://github.com/TUDa-HWAI-legacy/CompressKV/'：The requested URL returned error: 403
 FAIL clone compresskv
 palu	bb22666e2ef96707e8dd21d93fc00146c2e0d615
+oscar-official	d2109f573da841151355976b66b06dade991388b

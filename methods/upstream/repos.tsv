@@ -36,3 +36,4 @@ sealkv	https://github.com/Dao-AILab/sealkv-kv-quant-inference	SealKV (arXiv 2612
 xkv	https://github.com/abdelfattah-lab/xKV	xKV cross-layer SVD (ICML 2026)	GitHub search
 compresskv	https://github.com/TUDa-HWAI-legacy/CompressKV	CompressKV semantic retrieval heads (arXiv 2508.02401)	GitHub search
 palu	https://github.com/shadowpa0327/Palu	Palu low-rank projection (ICLR 2025)	GitHub search
+oscar-official	https://github.com/ZunhaiSu/OScaR-KV-Quant	OScaR official (arXiv 2605.19660, from paper text)	paper PDF
