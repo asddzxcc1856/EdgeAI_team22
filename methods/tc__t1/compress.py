@@ -1,0 +1,349 @@
+"""Query-agnostic KV compression: KVzip-style token selection + learned transform coding.
+
+Selection (as methods/recon): the grader compresses the context-only cache and feeds the question afterwards, so
+importance must not depend on the question. compress() teacher-forces "repeat the previous context" + context on
+top of the full cache; an entry (layer, kv-head, token) is important if reconstruction queries attend to it. The
+top KEEP fraction over all layers/heads is kept (per-head bool mask).
+
+Coding: kept K are un-rotated (RoPE removed, positions are known from the mask) and every kept K/V vector is
+projected onto a fixed per-(layer, head) basis from assets.pt (PCA in a distortion metric: query energy for K,
+W_o^T W_o for V; fitted on generic self-generated calibration text). Per sample, each component gets a mean/std
+and an integer bit width from greedy water-filling of a per-vector bit budget; components are quantized with
+Gaussian Lloyd-Max levels and bit-packed. decompress(): unpack, inverse transform, re-apply RoPE (no model use).
+"""
+import math
+import os
+import time
+import zlib
+
+import torch
+from transformers.models.qwen3.modeling_qwen3 import apply_rotary_pos_emb
+
+# ---- config ----
+KEEP = 0.13           # fraction of (layer, kv-head, token) entries kept, besides forced tokens
+K_BUDGET = 192        # bits per kept K vector (128 dims)
+V_BUDGET = 192        # bits per kept V vector
+TIERS = [(0.05, 256, 256), (0.10, 96, 96)]
+                      # first; None = [(KEEP, K_BUDGET, V_BUDGET)]
+MAXB = 8
+N_RAW = 1             # first tokens stored raw in bf16 (attention sink)
+STORE_MEAN = True     # per-sample per-component mean (else 0 = calibration mean)
+N_SINK = 4
+KEEP_LAST = 16
+CHUNK = 2048
+SCORE_SUB = 256
+N_QCOMP = 1
+ASSETS = "assets.pt"
+REPEAT_TEXT = "\n\nRepeat the previous context exactly."
+SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+# ----------------
+
+N_LAYERS, N_KV, N_Q, HD = 36, 8, 32, 128
+GRP = N_Q // N_KV
+
+
+def _lloyd_tables(maxb, dev):
+    """Gaussian Lloyd-Max levels/thresholds for 1..maxb bits and distortions D[0..maxb] (D[0] = 1)."""
+    x = torch.linspace(-9, 9, 400001, dtype=torch.float64)
+    p = torch.exp(-x * x / 2)
+    p /= p.sum()
+    levels, mids, D = {}, {}, [1.0]
+    for b in range(1, maxb + 1):
+        n = 1 << b
+        lv = torch.linspace(-2.5, 2.5, n, dtype=torch.float64) * (1 + 0.15 * b)
+        for _ in range(300 if b < 7 else 120):
+            th = (lv[1:] + lv[:-1]) / 2
+            idx = torch.bucketize(x, th)
+            num = torch.zeros(n, dtype=torch.float64).index_add_(0, idx, p * x)
+            den = torch.zeros(n, dtype=torch.float64).index_add_(0, idx, p)
+            lv = torch.where(den > 0, num / den.clamp_min(1e-300), lv)
+        th = (lv[1:] + lv[:-1]) / 2
+        idx = torch.bucketize(x, th)
+        D.append(float((p * (x - lv[idx]) ** 2).sum()))
+        levels[b] = lv.float().to(dev)
+        mids[b] = th.float().to(dev)
+    return levels, mids, torch.tensor(D, dtype=torch.float32, device=dev)
+
+
+def _rope_cs(pos, inv_freq):
+    f = pos.float()[:, None] * inv_freq[None, :]
+    emb = torch.cat([f, f], -1)
+    return emb.cos(), emb.sin()
+
+
+def _rot_half(x):
+    return torch.cat([-x[..., HD // 2:], x[..., :HD // 2]], -1)
+
+
+def _packbits(codes, b):
+    """codes int [M] (< 2**b) -> uint8 [ceil(M*b/8)]"""
+    if codes.numel() == 0:
+        return torch.zeros(0, dtype=torch.uint8, device=codes.device)
+    bits = ((codes.to(torch.int32)[:, None] >> torch.arange(b, device=codes.device, dtype=torch.int32)) & 1).flatten()
+    pad = (-bits.numel()) % 8
+    if pad:
+        bits = torch.cat([bits, bits.new_zeros(pad)])
+    w = (1 << torch.arange(8, device=codes.device, dtype=torch.int32))
+    return (bits.view(-1, 8) * w).sum(1).to(torch.uint8)
+
+
+def _unpackbits(by, M, b):
+    bits = ((by.to(torch.int32)[:, None] >> torch.arange(8, device=by.device, dtype=torch.int32)) & 1).flatten()[:M * b]
+    w = (1 << torch.arange(b, device=by.device, dtype=torch.int32))
+    return (bits.view(M, b) * w).sum(1)
+
+
+def _zpack(m):
+    """bool [36, 8, S] -> zlib-compressed packed bits (uint8 tensor on cpu)"""
+    mb = m.flatten()
+    pad = (-mb.numel()) % 8
+    mb = torch.cat([mb, mb.new_zeros(pad)]).view(-1, 8).to(torch.int32)
+    by = (mb * (1 << torch.arange(8, device=m.device, dtype=torch.int32))).sum(1).to(torch.uint8).cpu()
+    return torch.tensor(list(zlib.compress(bytes(by.tolist()), 9)), dtype=torch.uint8)
+
+
+def _zunpack(z, S, dev):
+    by = torch.tensor(list(zlib.decompress(bytes(z.cpu().tolist()))), dtype=torch.uint8, device=dev)
+    bits = ((by.to(torch.int32)[:, None] >> torch.arange(8, device=dev, dtype=torch.int32)) & 1).flatten()
+    return bits[:N_LAYERS * N_KV * S].view(N_LAYERS, N_KV, S).bool()
+
+
+def _nbytes(M, b):
+    return (M * b + 7) // 8
+
+
+class KVCompressor:
+    query_window = 64
+
+    def __init__(self, model, tokenizer):
+        self.model = model
+        self.tok = tokenizer
+        self.last_stats = None
+        dev = next(model.parameters()).device
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ASSETS)
+        if not os.path.exists(path):
+            path = os.environ.get("TC_ASSETS", path)
+        a = torch.load(path, map_location=dev)
+        self.F = {"k": a["Fk"].float(), "v": a["Fv"].float()}            # [36, 8, 128, 128]: y = F (x - mu)
+        self.G = {t: torch.linalg.inv(self.F[t].double()).float() for t in "kv"}
+        self.mu = {"k": a["mk"].float(), "v": a["mv"].float()}           # [36, 8, 128]
+        cfg = model.config
+        theta = float(getattr(cfg, "rope_theta", 1000000.0))
+        self.inv_freq = 1.0 / (theta ** (torch.arange(0, HD, 2, device=dev, dtype=torch.float32) / HD))
+        self.lv, self.mid, self.D = _lloyd_tables(MAXB, dev)
+        self.gain = (self.D[:-1] - self.D[1:])                            # [MAXB] gain of the (b+1)-th bit
+
+    @torch.no_grad()
+    def _score(self, kv, feed, S):
+        """Teacher-force `feed` (token ids) at positions S.. on top of the full cache, layer by layer.
+        Returns smax [36, 8, S] (max attention prob that scoring queries of the kv-head's group put on each cached
+        token) and Qc[li] [n, 32, 128] (a sample of the feed queries, for the compensation fit)."""
+        mdl = self.model.model
+        dev = kv[0][0].device
+        T = len(feed)
+        feed_t = torch.tensor(feed, device=dev)
+        H = mdl.embed_tokens(feed_t[None])                                    # [1, T, 4096]
+        cos, sin = mdl.rotary_emb(H, torch.arange(S, S + T, device=dev)[None])
+        smax = torch.zeros(N_LAYERS, N_KV, S, device=dev)
+        qpick = torch.linspace(0, T - 1, min(N_QCOMP, T), device=dev).long()
+        Qc = []
+        for li, layer in enumerate(mdl.layers):
+            att = layer.self_attn
+            Kc, Vc = kv[li][0], kv[li][1]                                     # [1, 8, S, 128]
+            Kn = torch.empty(1, N_KV, T, HD, dtype=torch.bfloat16, device=dev)
+            Vn = torch.empty_like(Kn)
+            Qcl = torch.empty(len(qpick), N_Q, HD, device=dev)
+            outs = []
+            for c0 in range(0, T, CHUNK):
+                c1 = min(T, c0 + CHUNK)
+                x = layer.input_layernorm(H[:, c0:c1])
+                c = c1 - c0
+                q = att.q_norm(att.q_proj(x).view(1, c, N_Q, HD)).transpose(1, 2)
+                k = att.k_norm(att.k_proj(x).view(1, c, N_KV, HD)).transpose(1, 2)
+                v = att.v_proj(x).view(1, c, N_KV, HD).transpose(1, 2)
+                q, k = apply_rotary_pos_emb(q, k, cos[:, c0:c1], sin[:, c0:c1])
+                Kn[:, :, c0:c1] = k
+                Vn[:, :, c0:c1] = v
+                inq = (qpick >= c0) & (qpick < c1)
+                if inq.any():
+                    Qcl[inq] = q[0][:, qpick[inq] - c0].transpose(0, 1).float()
+                # attention over [context cache | reconstruction tokens so far], in query blocks; the same bf16
+                # probabilities give the layer output and the importance scores (every query counts)
+                Ka = torch.cat([Kc[0], Kn[0, :, :c1]], 1)                     # [8, S + c1, 128]
+                Va = torch.cat([Vc[0], Vn[0, :, :c1]], 1)
+                for s0 in range(0, c, SCORE_SUB):
+                    s1 = min(c, s0 + SCORE_SUB)
+                    ns = s1 - s0
+                    qs = q[0][:, s0:s1].reshape(N_KV, GRP * ns, HD)
+                    hi = c0 + s1                                              # keys of new tokens visible: < hi
+                    lg = torch.matmul(qs, Ka[:, :S + hi].transpose(1, 2))
+                    lg.mul_(att.scaling)
+                    causal = torch.arange(hi, device=dev)[None, :] > torch.arange(c0 + s0, c0 + s1, device=dev)[:, None]
+                    lg[:, :, S:].masked_fill_(causal.repeat(GRP, 1)[None], float("-inf"))
+                    pr = torch.softmax(lg, -1)
+                    del lg
+                    torch.maximum(smax[li], pr[:, :, :S].amax(1).float(), out=smax[li])
+                    o = torch.matmul(pr, Va[:, :S + hi])
+                    del pr
+                    outs.append(att.o_proj(o.view(N_KV, GRP, ns, HD).permute(2, 0, 1, 3).reshape(1, ns, N_Q * HD)))
+                del Ka, Va
+            Qc.append(Qcl)
+            H = H + torch.cat(outs, 1)
+            del outs, Kn, Vn
+            for c0 in range(0, T, CHUNK):
+                c1 = min(T, c0 + CHUNK)
+                H[:, c0:c1] = H[:, c0:c1] + layer.mlp(layer.post_attention_layernorm(H[:, c0:c1]))
+        return smax, Qc
+
+    # ------------------------------------------------------------------ coding helpers
+    def _alloc(self, var, budget):
+        """var [36, 8, 128] -> integer bits [36, 8, 128], sum = budget per head (greedy water-filling)."""
+        g = var[..., None] * self.gain                                    # [36, 8, 128, MAXB]
+        flat = g.flatten(2)
+        idx = flat.topk(min(budget, flat.shape[-1]), dim=-1).indices
+        sel = torch.zeros_like(flat, dtype=torch.bool).scatter_(-1, idx, True)
+        return sel.view_as(g).sum(-1).to(torch.uint8)
+
+    def _encode(self, getX, which, keep_tc, budget):
+        """getX(li) -> [8, S, 128] fp32 (pre-RoPE K or V); keep_tc [36, 8, S] -> dict"""
+        dev = keep_tc.device
+        mean = torch.zeros(N_LAYERS, N_KV, HD, device=dev)
+        var = torch.zeros_like(mean)
+        for li in range(N_LAYERS):
+            Y = torch.matmul(getX(li) - self.mu[which][li][:, None], self.F[which][li].transpose(1, 2))   # [8, S, 128]
+            m = keep_tc[li][..., None].float()
+            n = m.sum(1).clamp_min(1)
+            mu = (Y * m).sum(1) / n if STORE_MEAN else torch.zeros_like(mean[li])
+            var[li] = (((Y - mu[:, None]) ** 2) * m).sum(1) / n
+            mean[li] = mu
+        mean16 = mean.half()
+        sd16 = var.sqrt().clamp_min(1e-6).half()
+        bits = self._alloc(sd16.float() ** 2, budget)
+        chunks = []
+        for li in range(N_LAYERS):
+            Y = torch.matmul(getX(li) - self.mu[which][li][:, None], self.F[which][li].transpose(1, 2))
+            Z = (Y - mean16[li].float()[:, None]) / sd16[li].float()[:, None]
+            del Y
+            for b in range(1, MAXB + 1):
+                cm = bits[li] == b                                        # [8, 128]
+                if not bool(cm.any()):
+                    continue
+                sel = keep_tc[li][:, :, None] & cm[:, None, :]
+                q = torch.bucketize(Z[sel], self.mid[b])
+                chunks.append(_packbits(q, b))
+        data = torch.cat(chunks) if chunks else torch.zeros(0, dtype=torch.uint8, device=dev)
+        return {"m": mean16 if STORE_MEAN else None, "s": sd16, "b": bits, "d": data}
+
+    def _decode_layer(self, enc, which, keep_tc, li, off):
+        """-> (X [8, S, 128] fp32, new offset)"""
+        dev = keep_tc.device
+        S = keep_tc.shape[-1]
+        bits = enc["b"]
+        data = enc["d"]
+        Z = torch.zeros(N_KV, S, HD, device=dev)
+        for b in range(1, MAXB + 1):
+            cm = bits[li] == b
+            if not bool(cm.any()):
+                continue
+            sel = keep_tc[li][:, :, None] & cm[:, None, :]
+            M = int(sel.sum())
+            nb = _nbytes(M, b)
+            q = _unpackbits(data[off:off + nb], M, b)
+            off += nb
+            Z[sel] = self.lv[b][q.long()]
+        mean = enc["m"][li].float() if enc["m"] is not None else torch.zeros(N_KV, HD, device=dev)
+        Y = Z * enc["s"][li].float()[:, None] + mean[:, None]
+        X = torch.matmul(Y, self.G[which][li].transpose(1, 2)) + self.mu[which][li][:, None]
+        return X, off
+
+    # ------------------------------------------------------------------ compress
+    @torch.no_grad()
+    def compress(self, kv, queries, info):
+        S = kv[0][0].shape[2]
+        dev = kv[0][0].device
+        ids = [int(x) for x in info["input_ids"][0][:S]]
+        start = 3 if ids and ids[0] == 151644 else 0     # skip "<|im_start|>user\n"
+        rep = self.tok(REPEAT_TEXT + SUFFIX, add_special_tokens=False)["input_ids"]
+        torch.cuda.synchronize()
+        t0 = time.time()
+        smax, _ = self._score(kv, rep + ids[start:], S)
+        torch.cuda.synchronize()
+        t1 = time.time()
+        forced = torch.zeros(S, dtype=torch.bool, device=dev)
+        forced[:N_SINK] = True
+        forced[max(0, S - KEEP_LAST):] = True
+        s = smax.masked_fill(forced, float("inf"))
+        nfree = N_LAYERS * N_KV * max(0, S - int(forced.sum()))
+        nforced = int(forced.sum()) * N_LAYERS * N_KV
+        tiers = TIERS or [(KEEP, K_BUDGET, V_BUDGET)]
+        flat = s.flatten()
+        ktot = min(flat.numel(), int(round(sum(t[0] for t in tiers) * nfree)) + nforced)
+        top = flat.topk(max(1, ktot)).values
+        nraw = min(N_RAW, S)
+        cos, sin = _rope_cs(torch.arange(S, device=dev), self.inv_freq)
+        prev = torch.zeros_like(s, dtype=torch.bool)
+        cum = 0.0
+        ek, ev, masks = [], [], []
+        for ti, (fr, kb, vb) in enumerate(tiers):
+            cum += fr
+            k = min(ktot, int(round(cum * nfree)) + nforced)
+            m = (s >= top[k - 1]) & ~prev
+            prev = prev | m
+            mt = m.clone()
+            mt[..., :nraw] = False
+            ek.append(self._encode(lambda li: kv[li][0][0].float() * cos - _rot_half(kv[li][0][0].float()) * sin, "k", mt, kb))
+            ev.append(self._encode(lambda li: kv[li][1][0].float(), "v", mt, vb))
+            masks.append(_zpack(m))
+        keep = prev
+        out = {"S": S, "nraw": nraw, "masks": masks,
+               "kr": torch.stack([kv[li][0][0, :, :nraw] for li in range(N_LAYERS)]),
+               "vr": torch.stack([kv[li][1][0, :, :nraw] for li in range(N_LAYERS)]),
+               "k": ek, "v": ev}
+        torch.cuda.synchronize()
+        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), t_score=round(t1 - t0, 2),
+                               t_quant=round(time.time() - t1, 2))
+        return out
+
+    @torch.no_grad()
+    def decompress(self, c):
+        S, nraw = int(c["S"]), int(c["nraw"])
+        dev = c["kr"].device
+        masks = [_zunpack(z, S, dev) for z in c["masks"]]
+        keep = torch.zeros_like(masks[0])
+        for m in masks:
+            keep |= m
+        mts = []
+        for m in masks:
+            mt = m.clone()
+            mt[..., :nraw] = False
+            mts.append(mt)
+        offs = [[0, 0] for _ in masks]
+        cos, sin = _rope_cs(torch.arange(S, device=dev), self.inv_freq)
+        cnt = keep.sum(-1)                                                   # [36, 8]
+        out = []
+        for li in range(N_LAYERS):
+            Kp = torch.zeros(N_KV, S, HD, device=dev)
+            V = torch.zeros(N_KV, S, HD, device=dev)
+            for ti, mt in enumerate(mts):
+                x, offs[ti][0] = self._decode_layer(c["k"][ti], "k", mt, li, offs[ti][0])
+                Kp = torch.where(mt[li][..., None], x, Kp)
+                x, offs[ti][1] = self._decode_layer(c["v"][ti], "v", mt, li, offs[ti][1])
+                V = torch.where(mt[li][..., None], x, V)
+                del x
+            K = Kp * cos + _rot_half(Kp) * sin
+            del Kp
+            K[:, :nraw] = c["kr"][li].float()
+            V[:, :nraw] = c["vr"][li].float()
+            L = max(int(cnt[li].max()), 1)
+            order = torch.argsort((~keep[li]).to(torch.int8), dim=-1, stable=True)[:, :L]   # kept positions first
+            Kc = torch.gather(K, 1, order[..., None].expand(-1, -1, HD))
+            Vc = torch.gather(V, 1, order[..., None].expand(-1, -1, HD))
+            del K, V
+            M = torch.arange(L, device=dev)[None, :] < cnt[li][:, None]
+            Kc[~M] = 0
+            Vc[~M] = 0
+            if bool(M.all()):
+                out.append((Kc[None].to(torch.bfloat16), Vc[None].to(torch.bfloat16)))
+            else:
+                out.append((Kc[None].to(torch.bfloat16), Vc[None].to(torch.bfloat16), M[None]))
+        return out

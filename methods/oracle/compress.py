@@ -32,6 +32,7 @@ MARGIN = 0.0       # >0: accept a candidate only if every step's logit margin >=
 MARGIN_REL = 0.5
 SOFT_MIN_LEN = 0   # >0: outputs at least this long are verified by content (all reference words present, short numbers
                    #     ignored) instead of exact token match
+SOFT_DENSE_FIRST = False  # long outputs: scan candidates dense -> sparse
 UNIFORM = False    # True: every head of a layer keeps the same tokens, so decompress returns no mask at all
 FALLBACK_PICK = "match"  # unverified samples: "match" (longest reproduced prefix) | "dense" (densest under cap)
 CAP_RATIO = 0      # if >0: never spend more than orig/CAP_RATIO bytes on a sample (best unverified candidate instead)
@@ -451,7 +452,20 @@ class KVCompressor:
 
         best = None
         thrs = sorted(THRS, reverse=True)  # sparse -> dense
-        for i, thr in enumerate(thrs):
+        if soft and SOFT_DENSE_FIRST:
+            # long outputs rarely survive sparse sets: start at the densest candidate under the cap, then go sparser
+            under = [t for t in reversed(thrs) if est_bytes(t, 4, 4, True) <= cap]
+            for thr in under:
+                if timeout():
+                    break
+                if ok((thr, 4, 4, True)):
+                    best = (thr, 4, 4, True)
+                else:
+                    break
+            thrs_loop = []
+        else:
+            thrs_loop = thrs
+        for i, thr in enumerate(thrs_loop):
             if timeout():
                 break
             for comp in COMP_ORDER:
