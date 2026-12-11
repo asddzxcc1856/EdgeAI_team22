@@ -36,7 +36,27 @@ def make_compressor(cfg: dict):
                             from . import kvzip
                             self._ids, self._sim = kvzip.recover_ids(self._model, hidden_states)
                         return
-                    if sel == "obs_kvzapmlp":   # KVzap-MLP (NVIDIA), W1 int8 per-row to fit assets <= 100 MiB
+                    if sel == "obs_fastkvzip":   # Fast KVzip gate (Kim et al. 2026, official Qwen3-8B weights; q/k proj int8)
+                        if not hasattr(self, "_kz"):
+                            import os
+                            d_ = os.path.dirname(os.path.abspath(__file__))
+                            self._kz = torch.load(os.path.join(d_, "assets.pt") if os.path.exists(os.path.join(d_, "assets.pt"))
+                                                  else "methods/fastkvzip/assets.pt")
+                        z, dv = self._kz, hidden_states.device
+                        g = lambda n: z[n][layer_idx].to(dv).float()
+                        x = hidden_states[0].float()                                   # [T, 4096]
+                        nh, od = g("kb").shape[0], g("kb").shape[-1]
+                        rms = lambda t, w: t * torch.rsqrt(t.pow(2).mean(-1, keepdim=True) + 1e-6) * w
+                        qp = x @ (g("Wq") * g("sq")).t() + g("bq")
+                        kp = x @ (g("Wk") * g("sk")).t()
+                        T_ = x.shape[0]
+                        Q = rms(qp.view(T_, nh, -1, od), g("qn")).transpose(0, 1).transpose(-1, -2)    # [nh, od?]..
+                        Kk = rms(kp.view(T_, nh, -1, od), g("kn")).transpose(0, 1)                      # [nh, T, 1, od]
+                        logit = torch.matmul(Kk, Q) / od ** 0.5 + g("b").unsqueeze(2)                    # [nh, T, 1, grp]
+                        base = torch.matmul(g("kb"), Q) / od ** 0.5                                      # [nh, 1, sink, grp]
+                        sc = 1 / (1 + torch.exp(base - logit).sum(2, keepdim=True))
+                        self._obs[layer_idx] = sc.mean(-1).squeeze(-1).cpu()                             # [nh, T]
+                    elif sel == "obs_kvzapmlp":   # KVzap-MLP (NVIDIA), W1 int8 per-row to fit assets <= 100 MiB
                         if not hasattr(self, "_kz"):
                             import os
                             d_ = os.path.dirname(os.path.abspath(__file__))

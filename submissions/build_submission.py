@@ -93,9 +93,9 @@ def build(name, out_dir):
     out = Path(out_dir) / "compress.py"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(parts))
-    if cfg.get("select") in ("obs_kvzap", "obs_kvzapmlp"):
+    if cfg.get("select") in ("obs_kvzap", "obs_kvzapmlp", "obs_fastkvzip"):
         import shutil
-        sub = "kvzap" if cfg["select"] == "obs_kvzap" else "kvzap_mlp"
+        sub = {"obs_kvzap": "kvzap", "obs_kvzapmlp": "kvzap_mlp", "obs_fastkvzip": "fastkvzip"}[cfg["select"]]
         shutil.copy(ROOT / "methods" / sub / "assets.pt", out.parent / "assets.pt")
     return out
 

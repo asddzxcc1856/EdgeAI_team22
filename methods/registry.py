@@ -55,6 +55,8 @@ CONFIGS = {
     "kvzapmlp_r60_kivi2":  dict(select="obs_kvzapmlp", ratio=0.60, **K(2)),
     "kvzip_r60_kivi2":     dict(select="obs_kvzip", ratio=0.60, **K(2)),
     "kvzip_r40_kivi2":     dict(select="obs_kvzip", ratio=0.40, **K(2)),
+    "fastkvzip_r60_kivi2": dict(select="obs_fastkvzip", ratio=0.60, **K(2)),
+    "fastkvzip_r40_kivi2": dict(select="obs_fastkvzip", ratio=0.40, **K(2)),
     "snapkv_r40_kivi2_ex": dict(select="snapkv", ratio=0.40, exact=True, **K(2)),
     "snapkv_r50_kivi2_ex": dict(select="snapkv", ratio=0.50, exact=True, **K(2)),
     "snapkv_r30_kivi2_ex": dict(select="snapkv", ratio=0.30, exact=True, **K(2)),
