@@ -378,3 +378,19 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   compress() sees only the context (input_ids == cache tokens); a small weight (≈5–20%) carries chat-template
   markers. Question-aware compression is NOT available; the top teams' gain must come from elsewhere.
 - Attention-mass duplication (repeat kept entries ~1/mass): 77.9 vs 85.6 (4-bit), 76.0 vs 83.5 (1.5-bit) → dropped.
+
+## 12-12 06:30 CST — attention-matching compaction (AM) +5.6 at 16% keep; agents: chunked selection +5, predictive coding +17%
+- AM (methods/tc, `AM=True`; after KVzip selection, before coding): per (layer, head), Adam-optimize the kept K
+  (RoPE'd) and V so that, for ~1000 probe queries (the repeat-prompt queries re-rotated to generation positions,
+  10% held out), softmax-attention outputs and log-mass over the kept set match the full cache. Raw sink entries
+  stay exact; dense heads (>1024 kept) skipped. Held-out loss 2.1 → 0.08 (8%) / 1.9 → 0.06 (16%). ~5–8 s/sample.
+- Hard set, 4-bit coding, 16% keep: KVzip 84.1 → AM 89.7 (96 common samples, same ratio 32.5×).
+  8% keep: AM 74.2 at 63× (≈ sub8 78.1 at 64×) — compaction can't save too-small keep.
+- Selection agent: chunked KVzip scoring (2000-token chunks, own-chunk softmax) + mean aggregation + 64-token sink
+  (`methods/sel__chmeans64`) = 90.8 vs 85.6 at 16% keep (110 samples); 13% union variant 88.9 at 38×. → porting into
+  tc as options so selection + AM + coding combine.
+- Coding agent: `methods/tcp` = tce + closed-loop inter-head K prediction and V-from-K (all heads) prediction from a
+  rank-384 calibrated joint covariance; exact roundtrip; ~+17% ratio at equal quality (tcp k22b136 66.7× / 87.5 vs
+  tce k22b160 56.8× / 85.4 on 38 samples). → building methods/tcpa = tcp + AM, single assets.pt.
+- Running: AM + 1.5-bit (tc) at 10/12/16% keep; AM with prefill queries / self-study probes (model generates Q&A
+  about the context; its queries as extra probes).
