@@ -1,0 +1,19 @@
+Loading weights:   0%|          | 0/399 [00:00<?, ?it/s]Loading weights:  17%|█▋        | 67/399 [00:00<00:00, 645.82it/s]Loading weights:  33%|███▎      | 132/399 [00:00<00:00, 452.02it/s]Loading weights:  45%|████▌     | 181/399 [00:00<00:00, 424.33it/s]Loading weights:  56%|█████▋    | 225/399 [00:00<00:00, 404.70it/s]Loading weights:  67%|██████▋   | 267/399 [00:00<00:00, 380.93it/s]Loading weights:  77%|███████▋  | 308/399 [00:00<00:00, 384.91it/s]Loading weights:  87%|████████▋ | 347/399 [00:00<00:00, 364.53it/s]Loading weights:  98%|█████████▊| 390/399 [00:00<00:00, 382.68it/s]Loading weights: 100%|██████████| 399/399 [00:00<00:00, 405.05it/s]
+/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py:1790: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen3ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/home/yihao/EdgeAI_team22/framework/data_loader/kv_loader.py:87: FutureWarning: `past_key_values` is deprecated and will be removed in version 6.0.0 for `Qwen3ForCausalLM.generate`. Use `cache` instead.
+  out = model.generate(input_ids=ids, attention_mask=torch.ones_like(ids), past_key_values=cache,
+ruler-4096-cwe-3676          /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.33 score=0.0
+ruler-4096-fwe-1349          /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.14 score=1.0
+ruler-4096-niah_multikey_1-2844 /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.11 score=1.0
+ruler-4096-niah_multikey_2-619 /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.22 score=1.0
+ruler-4096-niah_multikey_3-5648 /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.14 score=0.0
+ruler-4096-niah_multiquery-6174 /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.12 score=0.5
+ruler-4096-niah_multivalue-5085 /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.11 score=1.0
+ruler-4096-niah_single_1-491 /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.08 score=1.0
+ruler-4096-niah_single_2-3348 /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.10 score=1.0
+ruler-4096-niah_single_3-2110 /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.10 score=1.0
+ruler-4096-qa_1-1531         /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.07 score=0.0
+ruler-4096-qa_2-4467         /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.19 score=0.0
+ruler-4096-vt-4710           /home/yihao/EdgeAI_team22/submissions/calibrated_mp25/compress.py success  CR=5.11 score=0.0
+/home/yihao/EdgeAI_team22/experiments/results/20261210-183616-local-calibrated_mp25-compress

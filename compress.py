@@ -1,4 +1,3 @@
-import os
 import torch
 
 BITS = (2, 3, 4, 5, 6, 8)
@@ -71,7 +70,7 @@ class KVCompressor:
     query_window = 1
 
     def __init__(self, model, tokenizer):
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets.pt')
+        path = __file__.rsplit('/', 1)[0] + '/assets.pt'
         a = torch.load(path, map_location='cpu', weights_only=True)
         device = next(model.parameters()).device if model is not None else torch.device('cpu')
         self.setup(a, device)

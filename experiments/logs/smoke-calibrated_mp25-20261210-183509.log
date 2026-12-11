@@ -1,0 +1,24 @@
+# Report 20261210-183511-smoke-calibrated_mp25-20261210-183509
+
+> Local synthetic benchmark (tensor/attention level). Not an official result.
+
+## Overall
+
+| group | n_success | compression_ratio | key_rel_err | value_rel_err | attn_out_rel_err | attn_kl | compress_s | decompress_s | end_to_end_s |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3 | 2.408 | 0.1716 | 0.2894 | 0.3338 | 0.01483 | 0.1126 | 1.7 | 6.061 |
+
+## By scenario
+
+| group | n_success | compression_ratio | key_rel_err | value_rel_err | attn_out_rel_err | attn_kl | compress_s | decompress_s | end_to_end_s |
+|---|---|---|---|---|---|---|---|---|---|
+| gaussian | 1 | 2.408 | 0.1715 | 0.2895 | 0.3312 | 0.01476 | 0.1155 | 1.524 | 5.782 |
+| laplace | 1 | 2.408 | 0.1716 | 0.2892 | 0.3358 | 0.015 | 0.07668 | 1.85 | 6.213 |
+| uniform | 1 | 2.408 | 0.1716 | 0.2896 | 0.3344 | 0.01473 | 0.1456 | 1.726 | 6.187 |
+
+## By seq_len
+
+| group | n_success | compression_ratio | key_rel_err | value_rel_err | attn_out_rel_err | attn_kl | compress_s | decompress_s | end_to_end_s |
+|---|---|---|---|---|---|---|---|---|---|
+| 512 | 3 | 2.408 | 0.1716 | 0.2894 | 0.3338 | 0.01483 | 0.1126 | 1.7 | 6.061 |
+
