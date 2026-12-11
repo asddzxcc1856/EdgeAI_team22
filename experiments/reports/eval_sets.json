@@ -1,0 +1,3370 @@
+[
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    4096
+   ],
+   "per_task": 2,
+   "seed": 3,
+   "source": "ruler",
+   "tag": "ex1-",
+   "tasks": null
+  },
+  "n_samples": 25,
+  "methods": [
+   "identity",
+   "snapkv_r20_kivi2_ex",
+   "snapkv_r25_kivi2_ex",
+   "snapkv_r30_kivi2_ex",
+   "snapkv_r40_kivi2",
+   "snapkv_r40_kivi2_ex"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-4096-cwe-3689",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3689,
+    "tokens": 5202
+   },
+   {
+    "sample_id": "ruler-4096-cwe-3965",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3965,
+    "tokens": 5249
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1123",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1123,
+    "tokens": 3870
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1209",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1209,
+    "tokens": 3946
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2667",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2667,
+    "tokens": 3841
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2701",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2701,
+    "tokens": 3837
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-637",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 637,
+    "tokens": 4432
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-766",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 766,
+    "tokens": 4426
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5502",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5502,
+    "tokens": 3996
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5835",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5835,
+    "tokens": 3971
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6215",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6215,
+    "tokens": 3858
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6434",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6434,
+    "tokens": 3856
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5158",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5158,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5273",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5273,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-101",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 101,
+    "tokens": 3678
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-236",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 236,
+    "tokens": 3680
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3019",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3019,
+    "tokens": 3771
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3368",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3368,
+    "tokens": 3772
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2001",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2001,
+    "tokens": 3801
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2379",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2379,
+    "tokens": 3799
+   },
+   {
+    "sample_id": "ruler-4096-qa_1-1531",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_1",
+    "row": 1531,
+    "tokens": 3630
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4119",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4119,
+    "tokens": 3842
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4120",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4120,
+    "tokens": 4019
+   },
+   {
+    "sample_id": "ruler-4096-vt-4573",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4573,
+    "tokens": 3830
+   },
+   {
+    "sample_id": "ruler-4096-vt-4637",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4637,
+    "tokens": 3832
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    4096
+   ],
+   "per_task": 2,
+   "seed": 3,
+   "source": "ruler",
+   "tag": "ex3-",
+   "tasks": null
+  },
+  "n_samples": 22,
+  "methods": [
+   "xkv_g4_r192_288",
+   "xkv_g4_r256_384",
+   "xkv_g4_r256_384_q4",
+   "xkv_g4_r384_576",
+   "xkv_g4_r384_576_q4",
+   "xkv_g4_r384_576_q8"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-4096-cwe-3689",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3689,
+    "tokens": 5202
+   },
+   {
+    "sample_id": "ruler-4096-cwe-3965",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3965,
+    "tokens": 5249
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1123",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1123,
+    "tokens": 3870
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1209",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1209,
+    "tokens": 3946
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2667",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2667,
+    "tokens": 3841
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2701",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2701,
+    "tokens": 3837
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-637",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 637,
+    "tokens": 4432
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-766",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 766,
+    "tokens": 4426
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5502",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5502,
+    "tokens": 3996
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5835",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5835,
+    "tokens": 3971
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6215",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6215,
+    "tokens": 3858
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6434",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6434,
+    "tokens": 3856
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5158",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5158,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5273",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5273,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-101",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 101,
+    "tokens": 3678
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-236",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 236,
+    "tokens": 3680
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3019",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3019,
+    "tokens": 3771
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3368",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3368,
+    "tokens": 3772
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2001",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2001,
+    "tokens": 3801
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2379",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2379,
+    "tokens": 3799
+   },
+   {
+    "sample_id": "ruler-4096-qa_1-1531",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_1",
+    "row": 1531,
+    "tokens": 3630
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4119",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4119,
+    "tokens": 3842
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    4096
+   ],
+   "per_task": 1,
+   "seed": 3,
+   "source": "ruler",
+   "tag": "ez1-",
+   "tasks": null
+  },
+  "n_samples": 13,
+  "methods": [
+   "kivi_b2",
+   "kivi_b2_z",
+   "kivi_b3_z",
+   "kivi_b4",
+   "kivi_b4_z"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-4096-cwe-3689",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3689,
+    "tokens": 5202
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1123",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1123,
+    "tokens": 3870
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2701",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2701,
+    "tokens": 3837
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-637",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 637,
+    "tokens": 4432
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5502",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5502,
+    "tokens": 3996
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6215",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6215,
+    "tokens": 3858
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5158",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5158,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-101",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 101,
+    "tokens": 3678
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3368",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3368,
+    "tokens": 3772
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2379",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2379,
+    "tokens": 3799
+   },
+   {
+    "sample_id": "ruler-4096-qa_1-1531",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_1",
+    "row": 1531,
+    "tokens": 3630
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4119",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4119,
+    "tokens": 3842
+   },
+   {
+    "sample_id": "ruler-4096-vt-4637",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4637,
+    "tokens": 3832
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 128,
+   "lengths": [
+    8192
+   ],
+   "per_task": 3,
+   "seed": 77,
+   "source": "ruler",
+   "tag": "hard8k-",
+   "tasks": [
+    "vt",
+    "cwe",
+    "fwe",
+    "qa_1",
+    "qa_2",
+    "niah_multikey_3",
+    "niah_multivalue",
+    "niah_multiquery"
+   ]
+  },
+  "n_samples": 24,
+  "methods": [
+   "identity",
+   "kivi_b2_z",
+   "kvtc_a1.0",
+   "kvtc_a1.5",
+   "snapkv_r40_kivi2",
+   "snapkv_r60_kivi2"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-8192-cwe-3787",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "cwe",
+    "row": 3787,
+    "tokens": 11172
+   },
+   {
+    "sample_id": "ruler-8192-cwe-3985",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "cwe",
+    "row": 3985,
+    "tokens": 11138
+   },
+   {
+    "sample_id": "ruler-8192-cwe-3994",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "cwe",
+    "row": 3994,
+    "tokens": 11115
+   },
+   {
+    "sample_id": "ruler-8192-fwe-1020",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "fwe",
+    "row": 1020,
+    "tokens": 7967
+   },
+   {
+    "sample_id": "ruler-8192-fwe-1188",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "fwe",
+    "row": 1188,
+    "tokens": 7793
+   },
+   {
+    "sample_id": "ruler-8192-fwe-1220",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "fwe",
+    "row": 1220,
+    "tokens": 8287
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_3-5624",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_3",
+    "row": 5624,
+    "tokens": 9689
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_3-5917",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_3",
+    "row": 5917,
+    "tokens": 9575
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_3-5945",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_3",
+    "row": 5945,
+    "tokens": 9680
+   },
+   {
+    "sample_id": "ruler-8192-niah_multiquery-6031",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multiquery",
+    "row": 6031,
+    "tokens": 7543
+   },
+   {
+    "sample_id": "ruler-8192-niah_multiquery-6126",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multiquery",
+    "row": 6126,
+    "tokens": 7553
+   },
+   {
+    "sample_id": "ruler-8192-niah_multiquery-6444",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multiquery",
+    "row": 6444,
+    "tokens": 7545
+   },
+   {
+    "sample_id": "ruler-8192-niah_multivalue-5026",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multivalue",
+    "row": 5026,
+    "tokens": 7530
+   },
+   {
+    "sample_id": "ruler-8192-niah_multivalue-5082",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multivalue",
+    "row": 5082,
+    "tokens": 7540
+   },
+   {
+    "sample_id": "ruler-8192-niah_multivalue-5146",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multivalue",
+    "row": 5146,
+    "tokens": 7535
+   },
+   {
+    "sample_id": "ruler-8192-qa_1-1501",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_1",
+    "row": 1501,
+    "tokens": 7742
+   },
+   {
+    "sample_id": "ruler-8192-qa_1-1916",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_1",
+    "row": 1916,
+    "tokens": 6213
+   },
+   {
+    "sample_id": "ruler-8192-qa_1-1995",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_1",
+    "row": 1995,
+    "tokens": 6899
+   },
+   {
+    "sample_id": "ruler-8192-qa_2-4127",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_2",
+    "row": 4127,
+    "tokens": 6754
+   },
+   {
+    "sample_id": "ruler-8192-qa_2-4389",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_2",
+    "row": 4389,
+    "tokens": 7978
+   },
+   {
+    "sample_id": "ruler-8192-qa_2-4395",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_2",
+    "row": 4395,
+    "tokens": 8420
+   },
+   {
+    "sample_id": "ruler-8192-vt-4681",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "vt",
+    "row": 4681,
+    "tokens": 7914
+   },
+   {
+    "sample_id": "ruler-8192-vt-4699",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "vt",
+    "row": 4699,
+    "tokens": 7912
+   },
+   {
+    "sample_id": "ruler-8192-vt-4961",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "vt",
+    "row": 4961,
+    "tokens": 7914
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    4096
+   ],
+   "per_task": 1,
+   "seed": 3,
+   "source": "ruler",
+   "tag": "kt1-",
+   "tasks": null
+  },
+  "n_samples": 13,
+  "methods": [
+   "kvtc_a0.75",
+   "kvtc_a1.0",
+   "kvtc_a1.5",
+   "kvtc_a2.0",
+   "kvtc_a3.0"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-4096-cwe-3689",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3689,
+    "tokens": 5202
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1123",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1123,
+    "tokens": 3870
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2701",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2701,
+    "tokens": 3837
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-637",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 637,
+    "tokens": 4432
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5502",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5502,
+    "tokens": 3996
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6215",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6215,
+    "tokens": 3858
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5158",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5158,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-101",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 101,
+    "tokens": 3678
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3368",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3368,
+    "tokens": 3772
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2379",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2379,
+    "tokens": 3799
+   },
+   {
+    "sample_id": "ruler-4096-qa_1-1531",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_1",
+    "row": 1531,
+    "tokens": 3630
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4119",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4119,
+    "tokens": 3842
+   },
+   {
+    "sample_id": "ruler-4096-vt-4637",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4637,
+    "tokens": 3832
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    4096,
+    8192
+   ],
+   "per_task": 2,
+   "seed": 11,
+   "source": "ruler",
+   "tag": "kt2-",
+   "tasks": null
+  },
+  "n_samples": 45,
+  "methods": [
+   "identity",
+   "kivi_b2_z",
+   "kvtc_a0.75",
+   "kvtc_a1.0",
+   "kvtc_a1.5",
+   "kvtc_a2.0"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-4096-cwe-3542",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3542,
+    "tokens": 5246
+   },
+   {
+    "sample_id": "ruler-4096-cwe-3605",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3605,
+    "tokens": 5386
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1110",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1110,
+    "tokens": 3901
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1373",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1373,
+    "tokens": 3878
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2533",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2533,
+    "tokens": 3837
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2799",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2799,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-521",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 521,
+    "tokens": 4398
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-972",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 972,
+    "tokens": 4429
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5503",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5503,
+    "tokens": 3990
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5600",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5600,
+    "tokens": 3963
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6032",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6032,
+    "tokens": 3854
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6362",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6362,
+    "tokens": 3858
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5243",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5243,
+    "tokens": 3841
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5438",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5438,
+    "tokens": 3845
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-11",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 11,
+    "tokens": 3676
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-425",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 425,
+    "tokens": 3678
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3090",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3090,
+    "tokens": 3773
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3374",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3374,
+    "tokens": 3775
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2275",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2275,
+    "tokens": 3797
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2358",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2358,
+    "tokens": 3795
+   },
+   {
+    "sample_id": "ruler-4096-qa_1-1531",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_1",
+    "row": 1531,
+    "tokens": 3630
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4436",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4436,
+    "tokens": 4062
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4468",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4468,
+    "tokens": 4108
+   },
+   {
+    "sample_id": "ruler-4096-vt-4514",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4514,
+    "tokens": 3832
+   },
+   {
+    "sample_id": "ruler-4096-vt-4532",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4532,
+    "tokens": 3836
+   },
+   {
+    "sample_id": "ruler-8192-fwe-1402",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "fwe",
+    "row": 1402,
+    "tokens": 7891
+   },
+   {
+    "sample_id": "ruler-8192-fwe-1469",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "fwe",
+    "row": 1469,
+    "tokens": 7880
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_1-2631",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_1",
+    "row": 2631,
+    "tokens": 7535
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_1-2977",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_1",
+    "row": 2977,
+    "tokens": 7539
+   },
+   {
+    "sample_id": "ruler-8192-niah_multiquery-6306",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multiquery",
+    "row": 6306,
+    "tokens": 7549
+   },
+   {
+    "sample_id": "ruler-8192-niah_multiquery-6342",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multiquery",
+    "row": 6342,
+    "tokens": 7555
+   },
+   {
+    "sample_id": "ruler-8192-niah_multivalue-5117",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multivalue",
+    "row": 5117,
+    "tokens": 7540
+   },
+   {
+    "sample_id": "ruler-8192-niah_multivalue-5351",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multivalue",
+    "row": 5351,
+    "tokens": 7530
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_1-23",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_1",
+    "row": 23,
+    "tokens": 7876
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_1-99",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_1",
+    "row": 99,
+    "tokens": 7878
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_2-3007",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_2",
+    "row": 3007,
+    "tokens": 8058
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_2-3198",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_2",
+    "row": 3198,
+    "tokens": 8056
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_3-2329",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_3",
+    "row": 2329,
+    "tokens": 8085
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_3-2387",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_3",
+    "row": 2387,
+    "tokens": 8084
+   },
+   {
+    "sample_id": "ruler-8192-qa_1-1685",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_1",
+    "row": 1685,
+    "tokens": 6174
+   },
+   {
+    "sample_id": "ruler-8192-qa_1-1690",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_1",
+    "row": 1690,
+    "tokens": 6178
+   },
+   {
+    "sample_id": "ruler-8192-qa_2-4249",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_2",
+    "row": 4249,
+    "tokens": 8529
+   },
+   {
+    "sample_id": "ruler-8192-qa_2-4366",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_2",
+    "row": 4366,
+    "tokens": 7994
+   },
+   {
+    "sample_id": "ruler-8192-vt-4598",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "vt",
+    "row": 4598,
+    "tokens": 7910
+   },
+   {
+    "sample_id": "ruler-8192-vt-4645",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "vt",
+    "row": 4645,
+    "tokens": 7914
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 32,
+   "lengths": [
+    4096,
+    8192,
+    16384
+   ],
+   "per_task": 2,
+   "seed": 5,
+   "source": "longbench",
+   "tag": "lb1-",
+   "tasks": null
+  },
+  "n_samples": 12,
+  "methods": [
+   "identity",
+   "kivi_b2",
+   "snapkv_r40_kivi2",
+   "snapkv_r40_kivi2_ex",
+   "snapkv_r60_kivi2"
+  ],
+  "samples": [
+   {
+    "sample_id": "longbench-2wikimqa-133",
+    "dataset": "LongBench",
+    "task": "2wikimqa",
+    "row": 133,
+    "tokens": 4912
+   },
+   {
+    "sample_id": "longbench-2wikimqa-26",
+    "dataset": "LongBench",
+    "task": "2wikimqa",
+    "row": 26,
+    "tokens": 4825
+   },
+   {
+    "sample_id": "longbench-hotpotqa-154",
+    "dataset": "LongBench",
+    "task": "hotpotqa",
+    "row": 154,
+    "tokens": 6341
+   },
+   {
+    "sample_id": "longbench-hotpotqa-197",
+    "dataset": "LongBench",
+    "task": "hotpotqa",
+    "row": 197,
+    "tokens": 4668
+   },
+   {
+    "sample_id": "longbench-multifieldqa_en-127",
+    "dataset": "LongBench",
+    "task": "multifieldqa_en",
+    "row": 127,
+    "tokens": 7025
+   },
+   {
+    "sample_id": "longbench-multifieldqa_en-81",
+    "dataset": "LongBench",
+    "task": "multifieldqa_en",
+    "row": 81,
+    "tokens": 7194
+   },
+   {
+    "sample_id": "longbench-musique-135",
+    "dataset": "LongBench",
+    "task": "musique",
+    "row": 135,
+    "tokens": 7807
+   },
+   {
+    "sample_id": "longbench-musique-191",
+    "dataset": "LongBench",
+    "task": "musique",
+    "row": 191,
+    "tokens": 8206
+   },
+   {
+    "sample_id": "longbench-passage_count-127",
+    "dataset": "LongBench",
+    "task": "passage_count",
+    "row": 127,
+    "tokens": 8413
+   },
+   {
+    "sample_id": "longbench-passage_count-51",
+    "dataset": "LongBench",
+    "task": "passage_count",
+    "row": 51,
+    "tokens": 7026
+   },
+   {
+    "sample_id": "longbench-triviaqa-123",
+    "dataset": "LongBench",
+    "task": "triviaqa",
+    "row": 123,
+    "tokens": 7044
+   },
+   {
+    "sample_id": "longbench-triviaqa-87",
+    "dataset": "LongBench",
+    "task": "triviaqa",
+    "row": 87,
+    "tokens": 7368
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    4096,
+    8192,
+    16384
+   ],
+   "per_task": 3,
+   "seed": 91,
+   "source": "longbench",
+   "tag": "lb12k-",
+   "tasks": null
+  },
+  "n_samples": 20,
+  "methods": [
+   "identity",
+   "kivi_b2_z",
+   "kvtc_a1.5",
+   "kvzap_r60_kivi2",
+   "snapkv_r40_kivi2",
+   "snapkv_r60_kivi2",
+   "tova_r60_kivi2"
+  ],
+  "samples": [
+   {
+    "sample_id": "longbench-2wikimqa-190",
+    "dataset": "LongBench",
+    "task": "2wikimqa",
+    "row": 190,
+    "tokens": 9728
+   },
+   {
+    "sample_id": "longbench-2wikimqa-56",
+    "dataset": "LongBench",
+    "task": "2wikimqa",
+    "row": 56,
+    "tokens": 6269
+   },
+   {
+    "sample_id": "longbench-2wikimqa-59",
+    "dataset": "LongBench",
+    "task": "2wikimqa",
+    "row": 59,
+    "tokens": 4580
+   },
+   {
+    "sample_id": "longbench-hotpotqa-154",
+    "dataset": "LongBench",
+    "task": "hotpotqa",
+    "row": 154,
+    "tokens": 6341
+   },
+   {
+    "sample_id": "longbench-hotpotqa-199",
+    "dataset": "LongBench",
+    "task": "hotpotqa",
+    "row": 199,
+    "tokens": 6603
+   },
+   {
+    "sample_id": "longbench-hotpotqa-54",
+    "dataset": "LongBench",
+    "task": "hotpotqa",
+    "row": 54,
+    "tokens": 9386
+   },
+   {
+    "sample_id": "longbench-multifieldqa_en-40",
+    "dataset": "LongBench",
+    "task": "multifieldqa_en",
+    "row": 40,
+    "tokens": 4379
+   },
+   {
+    "sample_id": "longbench-multifieldqa_en-69",
+    "dataset": "LongBench",
+    "task": "multifieldqa_en",
+    "row": 69,
+    "tokens": 5595
+   },
+   {
+    "sample_id": "longbench-multifieldqa_en-88",
+    "dataset": "LongBench",
+    "task": "multifieldqa_en",
+    "row": 88,
+    "tokens": 6527
+   },
+   {
+    "sample_id": "longbench-musique-191",
+    "dataset": "LongBench",
+    "task": "musique",
+    "row": 191,
+    "tokens": 8206
+   },
+   {
+    "sample_id": "longbench-musique-37",
+    "dataset": "LongBench",
+    "task": "musique",
+    "row": 37,
+    "tokens": 11724
+   },
+   {
+    "sample_id": "longbench-musique-68",
+    "dataset": "LongBench",
+    "task": "musique",
+    "row": 68,
+    "tokens": 6812
+   },
+   {
+    "sample_id": "longbench-passage_count-132",
+    "dataset": "LongBench",
+    "task": "passage_count",
+    "row": 132,
+    "tokens": 9140
+   },
+   {
+    "sample_id": "longbench-passage_count-55",
+    "dataset": "LongBench",
+    "task": "passage_count",
+    "row": 55,
+    "tokens": 11204
+   },
+   {
+    "sample_id": "longbench-passage_retrieval_en-160",
+    "dataset": "LongBench",
+    "task": "passage_retrieval_en",
+    "row": 160,
+    "tokens": 10897
+   },
+   {
+    "sample_id": "longbench-passage_retrieval_en-79",
+    "dataset": "LongBench",
+    "task": "passage_retrieval_en",
+    "row": 79,
+    "tokens": 11850
+   },
+   {
+    "sample_id": "longbench-passage_retrieval_en-86",
+    "dataset": "LongBench",
+    "task": "passage_retrieval_en",
+    "row": 86,
+    "tokens": 11661
+   },
+   {
+    "sample_id": "longbench-triviaqa-118",
+    "dataset": "LongBench",
+    "task": "triviaqa",
+    "row": 118,
+    "tokens": 4574
+   },
+   {
+    "sample_id": "longbench-triviaqa-21",
+    "dataset": "LongBench",
+    "task": "triviaqa",
+    "row": 21,
+    "tokens": 5138
+   },
+   {
+    "sample_id": "longbench-triviaqa-51",
+    "dataset": "LongBench",
+    "task": "triviaqa",
+    "row": 51,
+    "tokens": 11862
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    4096
+   ],
+   "per_task": 2,
+   "seed": 3,
+   "source": "ruler",
+   "tag": "os1-",
+   "tasks": null
+  },
+  "n_samples": 12,
+  "methods": [
+   "kivi_b2",
+   "kivi_b2_z",
+   "kivi_b4",
+   "official_oscar_k2v2",
+   "official_oscar_k2v2_r64",
+   "official_oscar_k2v2_z",
+   "official_oscar_k3v2",
+   "official_oscar_k4v2"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-4096-cwe-3689",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3689,
+    "tokens": 5202
+   },
+   {
+    "sample_id": "ruler-4096-cwe-3965",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3965,
+    "tokens": 5249
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1123",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1123,
+    "tokens": 3870
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1209",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1209,
+    "tokens": 3946
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2667",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2667,
+    "tokens": 3841
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2701",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2701,
+    "tokens": 3837
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-637",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 637,
+    "tokens": 4432
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-766",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 766,
+    "tokens": 4426
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5502",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5502,
+    "tokens": 3996
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5835",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5835,
+    "tokens": 3971
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6215",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6215,
+    "tokens": 3858
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6434",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6434,
+    "tokens": 3856
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    4096
+   ],
+   "per_task": 1,
+   "seed": 0,
+   "source": "ruler",
+   "tag": "ruler4k-",
+   "tasks": null
+  },
+  "n_samples": 13,
+  "methods": [
+   "gear_b2_r16",
+   "gear_b2_r4",
+   "identity",
+   "kivi_b2",
+   "kivi_b2_g128",
+   "kivi_b4",
+   "kivi_b4_g128",
+   "kivi_b8",
+   "snapkv_pyr_r25",
+   "snapkv_r25",
+   "snapkv_r25_kivi4",
+   "snapkv_r50",
+   "snapkv_r50_kivi2",
+   "snapkv_r50_kivi4",
+   "streaming_r25",
+   "streaming_r50",
+   "tokquant_b2",
+   "tokquant_b4"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-4096-cwe-3676",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3676,
+    "tokens": 5116
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1349",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1349,
+    "tokens": 3956
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2844",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2844,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-619",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 619,
+    "tokens": 4422
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5648",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5648,
+    "tokens": 3966
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6174",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6174,
+    "tokens": 3856
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5085",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5085,
+    "tokens": 3830
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-491",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 491,
+    "tokens": 3678
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3348",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3348,
+    "tokens": 3771
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2110",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2110,
+    "tokens": 3798
+   },
+   {
+    "sample_id": "ruler-4096-qa_1-1531",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_1",
+    "row": 1531,
+    "tokens": 3630
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4467",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4467,
+    "tokens": 4203
+   },
+   {
+    "sample_id": "ruler-4096-vt-4710",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4710,
+    "tokens": 3830
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 32,
+   "lengths": [
+    16384
+   ],
+   "per_task": 1,
+   "seed": 31,
+   "source": "ruler",
+   "tag": "u16k-",
+   "tasks": null
+  },
+  "n_samples": 10,
+  "methods": [
+   "identity",
+   "kivi_b2_z",
+   "kvtc_a1.0",
+   "kvtc_a1.5"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-16384-fwe-1393",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "fwe",
+    "row": 1393,
+    "tokens": 15028
+   },
+   {
+    "sample_id": "ruler-16384-niah_multikey_1-2586",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multikey_1",
+    "row": 2586,
+    "tokens": 16003
+   },
+   {
+    "sample_id": "ruler-16384-niah_multiquery-6435",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multiquery",
+    "row": 6435,
+    "tokens": 16024
+   },
+   {
+    "sample_id": "ruler-16384-niah_multivalue-5388",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multivalue",
+    "row": 5388,
+    "tokens": 16011
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_1-5",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_1",
+    "row": 5,
+    "tokens": 15678
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_2-3267",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_2",
+    "row": 3267,
+    "tokens": 15941
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_3-2423",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_3",
+    "row": 2423,
+    "tokens": 15963
+   },
+   {
+    "sample_id": "ruler-16384-qa_1-1871",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "qa_1",
+    "row": 1871,
+    "tokens": 12056
+   },
+   {
+    "sample_id": "ruler-16384-qa_2-4177",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "qa_2",
+    "row": 4177,
+    "tokens": 15452
+   },
+   {
+    "sample_id": "ruler-16384-vt-4925",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "vt",
+    "row": 4925,
+    "tokens": 16309
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    4096
+   ],
+   "per_task": 2,
+   "seed": 21,
+   "source": "ruler",
+   "tag": "u4k-",
+   "tasks": null
+  },
+  "n_samples": 25,
+  "methods": [
+   "adakv_r40_kivi2",
+   "adakv_r60_kivi2",
+   "chunkkv_r60_kivi2",
+   "chunkkv_r60_kivi2_ex",
+   "duolike_kivi2",
+   "duolike_kivi4",
+   "entrokv_r60_kivi2",
+   "fastkvzip_r40_kivi2",
+   "fastkvzip_r60_kivi2",
+   "h2o_r60_kivi2",
+   "identity",
+   "kivi_b2_z",
+   "kivi_b4",
+   "kvtc_a1.0",
+   "kvtc_a1.25",
+   "kvtc_a1.5",
+   "kvtc_a1.75",
+   "kvzap_r60_kivi2",
+   "kvzapmlp_r60_kivi2",
+   "mixkvq_25_4_2_v2",
+   "mixkvq_25_4_2_v4",
+   "official_oscar_k2v2_z",
+   "polar_k3_3v3",
+   "prkv_r60_kivi2",
+   "puzzlekv_r16_14",
+   "puzzlekv_r16_14_q4_z",
+   "puzzlekv_r8_6_q4_z",
+   "rocketkv_s1_r60_kivi2",
+   "snapkv_r60_kivi2",
+   "starkv_e97_q8_z",
+   "starkv_e99_q8_z",
+   "think_p30_kivi4_z",
+   "think_p40_kivi2",
+   "think_p40_kivi4",
+   "think_p50_kivi4",
+   "tova_r60_kivi2",
+   "turbo_k2v2",
+   "turbo_k3v3",
+   "turbo_k4v4",
+   "xkv_g4_r384_576_q8_z"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-4096-cwe-3721",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3721,
+    "tokens": 5264
+   },
+   {
+    "sample_id": "ruler-4096-cwe-3955",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3955,
+    "tokens": 5239
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1166",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1166,
+    "tokens": 4051
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1215",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1215,
+    "tokens": 4211
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2510",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2510,
+    "tokens": 3839
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2969",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2969,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-587",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 587,
+    "tokens": 4434
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-859",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 859,
+    "tokens": 4436
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5852",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5852,
+    "tokens": 3944
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5983",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5983,
+    "tokens": 3985
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6051",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6051,
+    "tokens": 3866
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6102",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6102,
+    "tokens": 3858
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5432",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5432,
+    "tokens": 3845
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5492",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5492,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-109",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 109,
+    "tokens": 3680
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-375",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 375,
+    "tokens": 3678
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3244",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3244,
+    "tokens": 3773
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3458",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3458,
+    "tokens": 3771
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2242",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2242,
+    "tokens": 3794
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2268",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2268,
+    "tokens": 3797
+   },
+   {
+    "sample_id": "ruler-4096-qa_1-1531",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_1",
+    "row": 1531,
+    "tokens": 3630
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4359",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4359,
+    "tokens": 4101
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4426",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4426,
+    "tokens": 3896
+   },
+   {
+    "sample_id": "ruler-4096-vt-4608",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4608,
+    "tokens": 3834
+   },
+   {
+    "sample_id": "ruler-4096-vt-4844",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4844,
+    "tokens": 3828
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 48,
+   "lengths": [
+    4096,
+    8192,
+    16384
+   ],
+   "per_task": 3,
+   "seed": 41,
+   "source": "longbench",
+   "tag": "ulb-",
+   "tasks": null
+  },
+  "n_samples": 18,
+  "methods": [
+   "identity",
+   "kivi_b2_z",
+   "kvtc_a1.0",
+   "kvtc_a1.5",
+   "snapkv_r60_kivi2"
+  ],
+  "samples": [
+   {
+    "sample_id": "longbench-2wikimqa-125",
+    "dataset": "LongBench",
+    "task": "2wikimqa",
+    "row": 125,
+    "tokens": 7902
+   },
+   {
+    "sample_id": "longbench-2wikimqa-5",
+    "dataset": "LongBench",
+    "task": "2wikimqa",
+    "row": 5,
+    "tokens": 7859
+   },
+   {
+    "sample_id": "longbench-2wikimqa-59",
+    "dataset": "LongBench",
+    "task": "2wikimqa",
+    "row": 59,
+    "tokens": 4580
+   },
+   {
+    "sample_id": "longbench-hotpotqa-114",
+    "dataset": "LongBench",
+    "task": "hotpotqa",
+    "row": 114,
+    "tokens": 4748
+   },
+   {
+    "sample_id": "longbench-hotpotqa-154",
+    "dataset": "LongBench",
+    "task": "hotpotqa",
+    "row": 154,
+    "tokens": 6341
+   },
+   {
+    "sample_id": "longbench-hotpotqa-187",
+    "dataset": "LongBench",
+    "task": "hotpotqa",
+    "row": 187,
+    "tokens": 8055
+   },
+   {
+    "sample_id": "longbench-multifieldqa_en-148",
+    "dataset": "LongBench",
+    "task": "multifieldqa_en",
+    "row": 148,
+    "tokens": 7969
+   },
+   {
+    "sample_id": "longbench-multifieldqa_en-68",
+    "dataset": "LongBench",
+    "task": "multifieldqa_en",
+    "row": 68,
+    "tokens": 3904
+   },
+   {
+    "sample_id": "longbench-multifieldqa_en-69",
+    "dataset": "LongBench",
+    "task": "multifieldqa_en",
+    "row": 69,
+    "tokens": 5595
+   },
+   {
+    "sample_id": "longbench-musique-135",
+    "dataset": "LongBench",
+    "task": "musique",
+    "row": 135,
+    "tokens": 7807
+   },
+   {
+    "sample_id": "longbench-musique-191",
+    "dataset": "LongBench",
+    "task": "musique",
+    "row": 191,
+    "tokens": 8206
+   },
+   {
+    "sample_id": "longbench-musique-68",
+    "dataset": "LongBench",
+    "task": "musique",
+    "row": 68,
+    "tokens": 6812
+   },
+   {
+    "sample_id": "longbench-passage_count-103",
+    "dataset": "LongBench",
+    "task": "passage_count",
+    "row": 103,
+    "tokens": 8651
+   },
+   {
+    "sample_id": "longbench-passage_count-152",
+    "dataset": "LongBench",
+    "task": "passage_count",
+    "row": 152,
+    "tokens": 6892
+   },
+   {
+    "sample_id": "longbench-passage_count-19",
+    "dataset": "LongBench",
+    "task": "passage_count",
+    "row": 19,
+    "tokens": 7918
+   },
+   {
+    "sample_id": "longbench-triviaqa-152",
+    "dataset": "LongBench",
+    "task": "triviaqa",
+    "row": 152,
+    "tokens": 7369
+   },
+   {
+    "sample_id": "longbench-triviaqa-165",
+    "dataset": "LongBench",
+    "task": "triviaqa",
+    "row": 165,
+    "tokens": 4529
+   },
+   {
+    "sample_id": "longbench-triviaqa-42",
+    "dataset": "LongBench",
+    "task": "triviaqa",
+    "row": 42,
+    "tokens": 3646
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    4096,
+    8192,
+    16384
+   ],
+   "per_task": 3,
+   "seed": 1,
+   "source": "ruler",
+   "tag": "val1-",
+   "tasks": null
+  },
+  "n_samples": 106,
+  "methods": [
+   "gear_b2_r4",
+   "identity",
+   "kivi_b2",
+   "kivi_b2_g128",
+   "kivi_b4",
+   "official_pyramidkv_r50_kivi2",
+   "official_snapkv_r40_kivi2",
+   "official_snapkv_r50_kivi2",
+   "official_snapkv_r50_kivi4",
+   "official_snapkv_r60_kivi2",
+   "snapkv_r40_kivi2",
+   "snapkv_r50_kivi2",
+   "snapkv_r50_kivi4",
+   "snapkv_r60_kivi2"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-16384-fwe-1002",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "fwe",
+    "row": 1002,
+    "tokens": 15522
+   },
+   {
+    "sample_id": "ruler-16384-fwe-1125",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "fwe",
+    "row": 1125,
+    "tokens": 15563
+   },
+   {
+    "sample_id": "ruler-16384-fwe-1266",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "fwe",
+    "row": 1266,
+    "tokens": 14122
+   },
+   {
+    "sample_id": "ruler-16384-niah_multikey_1-2543",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multikey_1",
+    "row": 2543,
+    "tokens": 16006
+   },
+   {
+    "sample_id": "ruler-16384-niah_multikey_1-2733",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multikey_1",
+    "row": 2733,
+    "tokens": 16005
+   },
+   {
+    "sample_id": "ruler-16384-niah_multikey_1-2932",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multikey_1",
+    "row": 2932,
+    "tokens": 16001
+   },
+   {
+    "sample_id": "ruler-16384-niah_multiquery-6003",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multiquery",
+    "row": 6003,
+    "tokens": 16014
+   },
+   {
+    "sample_id": "ruler-16384-niah_multiquery-6066",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multiquery",
+    "row": 6066,
+    "tokens": 16022
+   },
+   {
+    "sample_id": "ruler-16384-niah_multiquery-6295",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multiquery",
+    "row": 6295,
+    "tokens": 16020
+   },
+   {
+    "sample_id": "ruler-16384-niah_multivalue-5242",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multivalue",
+    "row": 5242,
+    "tokens": 16001
+   },
+   {
+    "sample_id": "ruler-16384-niah_multivalue-5373",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multivalue",
+    "row": 5373,
+    "tokens": 16001
+   },
+   {
+    "sample_id": "ruler-16384-niah_multivalue-5472",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_multivalue",
+    "row": 5472,
+    "tokens": 16006
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_1-151",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_1",
+    "row": 151,
+    "tokens": 15676
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_1-232",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_1",
+    "row": 232,
+    "tokens": 15674
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_1-387",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_1",
+    "row": 387,
+    "tokens": 15678
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_2-3243",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_2",
+    "row": 3243,
+    "tokens": 15939
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_2-3316",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_2",
+    "row": 3316,
+    "tokens": 15935
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_2-3340",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_2",
+    "row": 3340,
+    "tokens": 15935
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_3-2276",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_3",
+    "row": 2276,
+    "tokens": 15964
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_3-2313",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_3",
+    "row": 2313,
+    "tokens": 15964
+   },
+   {
+    "sample_id": "ruler-16384-niah_single_3-2316",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "niah_single_3",
+    "row": 2316,
+    "tokens": 15966
+   },
+   {
+    "sample_id": "ruler-16384-qa_1-1532",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "qa_1",
+    "row": 1532,
+    "tokens": 14489
+   },
+   {
+    "sample_id": "ruler-16384-qa_1-1692",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "qa_1",
+    "row": 1692,
+    "tokens": 12493
+   },
+   {
+    "sample_id": "ruler-16384-qa_1-1855",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "qa_1",
+    "row": 1855,
+    "tokens": 13083
+   },
+   {
+    "sample_id": "ruler-16384-qa_2-4060",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "qa_2",
+    "row": 4060,
+    "tokens": 15459
+   },
+   {
+    "sample_id": "ruler-16384-qa_2-4135",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "qa_2",
+    "row": 4135,
+    "tokens": 15800
+   },
+   {
+    "sample_id": "ruler-16384-qa_2-4316",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "qa_2",
+    "row": 4316,
+    "tokens": 15646
+   },
+   {
+    "sample_id": "ruler-16384-vt-4566",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "vt",
+    "row": 4566,
+    "tokens": 16312
+   },
+   {
+    "sample_id": "ruler-16384-vt-4576",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "vt",
+    "row": 4576,
+    "tokens": 16310
+   },
+   {
+    "sample_id": "ruler-16384-vt-4729",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 16384,
+    "task": "vt",
+    "row": 4729,
+    "tokens": 16314
+   },
+   {
+    "sample_id": "ruler-4096-cwe-3655",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3655,
+    "tokens": 5135
+   },
+   {
+    "sample_id": "ruler-4096-cwe-3802",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3802,
+    "tokens": 5212
+   },
+   {
+    "sample_id": "ruler-4096-cwe-3803",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "cwe",
+    "row": 3803,
+    "tokens": 5283
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1045",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1045,
+    "tokens": 3854
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1046",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1046,
+    "tokens": 3926
+   },
+   {
+    "sample_id": "ruler-4096-fwe-1278",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "fwe",
+    "row": 1278,
+    "tokens": 3953
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2512",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2512,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2706",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2706,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_1-2772",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_1",
+    "row": 2772,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-569",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 569,
+    "tokens": 4451
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-688",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 688,
+    "tokens": 4433
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_2-784",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_2",
+    "row": 784,
+    "tokens": 4439
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5510",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5510,
+    "tokens": 3988
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5604",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5604,
+    "tokens": 3946
+   },
+   {
+    "sample_id": "ruler-4096-niah_multikey_3-5774",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multikey_3",
+    "row": 5774,
+    "tokens": 3955
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6282",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6282,
+    "tokens": 3856
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6340",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6340,
+    "tokens": 3852
+   },
+   {
+    "sample_id": "ruler-4096-niah_multiquery-6359",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multiquery",
+    "row": 6359,
+    "tokens": 3858
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5055",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5055,
+    "tokens": 3840
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5313",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5313,
+    "tokens": 3850
+   },
+   {
+    "sample_id": "ruler-4096-niah_multivalue-5408",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_multivalue",
+    "row": 5408,
+    "tokens": 3845
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-229",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 229,
+    "tokens": 3676
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-262",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 262,
+    "tokens": 3678
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_1-430",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_1",
+    "row": 430,
+    "tokens": 3676
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3206",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3206,
+    "tokens": 3779
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3289",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3289,
+    "tokens": 3771
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_2-3452",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_2",
+    "row": 3452,
+    "tokens": 3773
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2073",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2073,
+    "tokens": 3797
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2242",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2242,
+    "tokens": 3794
+   },
+   {
+    "sample_id": "ruler-4096-niah_single_3-2251",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "niah_single_3",
+    "row": 2251,
+    "tokens": 3796
+   },
+   {
+    "sample_id": "ruler-4096-qa_1-1531",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_1",
+    "row": 1531,
+    "tokens": 3630
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4011",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4011,
+    "tokens": 4104
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4019",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4019,
+    "tokens": 3873
+   },
+   {
+    "sample_id": "ruler-4096-qa_2-4037",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "qa_2",
+    "row": 4037,
+    "tokens": 3835
+   },
+   {
+    "sample_id": "ruler-4096-vt-4725",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4725,
+    "tokens": 3830
+   },
+   {
+    "sample_id": "ruler-4096-vt-4879",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4879,
+    "tokens": 3832
+   },
+   {
+    "sample_id": "ruler-4096-vt-4934",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 4096,
+    "task": "vt",
+    "row": 4934,
+    "tokens": 3834
+   },
+   {
+    "sample_id": "ruler-8192-cwe-3552",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "cwe",
+    "row": 3552,
+    "tokens": 11122
+   },
+   {
+    "sample_id": "ruler-8192-cwe-3650",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "cwe",
+    "row": 3650,
+    "tokens": 10993
+   },
+   {
+    "sample_id": "ruler-8192-cwe-3702",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "cwe",
+    "row": 3702,
+    "tokens": 11147
+   },
+   {
+    "sample_id": "ruler-8192-fwe-1247",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "fwe",
+    "row": 1247,
+    "tokens": 7339
+   },
+   {
+    "sample_id": "ruler-8192-fwe-1332",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "fwe",
+    "row": 1332,
+    "tokens": 8149
+   },
+   {
+    "sample_id": "ruler-8192-fwe-1394",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "fwe",
+    "row": 1394,
+    "tokens": 8059
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_1-2517",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_1",
+    "row": 2517,
+    "tokens": 7536
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_1-2816",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_1",
+    "row": 2816,
+    "tokens": 7530
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_1-2958",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_1",
+    "row": 2958,
+    "tokens": 7531
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_2-713",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_2",
+    "row": 713,
+    "tokens": 9348
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_2-900",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_2",
+    "row": 900,
+    "tokens": 9321
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_2-955",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_2",
+    "row": 955,
+    "tokens": 9347
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_3-5567",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_3",
+    "row": 5567,
+    "tokens": 9651
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_3-5875",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_3",
+    "row": 5875,
+    "tokens": 9662
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_3-5951",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_3",
+    "row": 5951,
+    "tokens": 9646
+   },
+   {
+    "sample_id": "ruler-8192-niah_multiquery-6140",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multiquery",
+    "row": 6140,
+    "tokens": 7557
+   },
+   {
+    "sample_id": "ruler-8192-niah_multiquery-6193",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multiquery",
+    "row": 6193,
+    "tokens": 7559
+   },
+   {
+    "sample_id": "ruler-8192-niah_multiquery-6223",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multiquery",
+    "row": 6223,
+    "tokens": 7545
+   },
+   {
+    "sample_id": "ruler-8192-niah_multivalue-5023",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multivalue",
+    "row": 5023,
+    "tokens": 7530
+   },
+   {
+    "sample_id": "ruler-8192-niah_multivalue-5030",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multivalue",
+    "row": 5030,
+    "tokens": 7535
+   },
+   {
+    "sample_id": "ruler-8192-niah_multivalue-5395",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multivalue",
+    "row": 5395,
+    "tokens": 7535
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_1-153",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_1",
+    "row": 153,
+    "tokens": 7876
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_1-239",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_1",
+    "row": 239,
+    "tokens": 7878
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_1-457",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_1",
+    "row": 457,
+    "tokens": 7880
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_2-3001",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_2",
+    "row": 3001,
+    "tokens": 8058
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_2-3208",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_2",
+    "row": 3208,
+    "tokens": 8058
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_2-3387",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_2",
+    "row": 3387,
+    "tokens": 8060
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_3-2005",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_3",
+    "row": 2005,
+    "tokens": 8084
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_3-2131",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_3",
+    "row": 2131,
+    "tokens": 8084
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_3-2170",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_3",
+    "row": 2170,
+    "tokens": 8082
+   },
+   {
+    "sample_id": "ruler-8192-qa_1-1585",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_1",
+    "row": 1585,
+    "tokens": 7599
+   },
+   {
+    "sample_id": "ruler-8192-qa_1-1799",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_1",
+    "row": 1799,
+    "tokens": 6319
+   },
+   {
+    "sample_id": "ruler-8192-qa_1-1910",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_1",
+    "row": 1910,
+    "tokens": 6017
+   },
+   {
+    "sample_id": "ruler-8192-qa_2-4110",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_2",
+    "row": 4110,
+    "tokens": 7103
+   },
+   {
+    "sample_id": "ruler-8192-qa_2-4415",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_2",
+    "row": 4415,
+    "tokens": 7860
+   },
+   {
+    "sample_id": "ruler-8192-qa_2-4483",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_2",
+    "row": 4483,
+    "tokens": 7191
+   },
+   {
+    "sample_id": "ruler-8192-vt-4582",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "vt",
+    "row": 4582,
+    "tokens": 7912
+   },
+   {
+    "sample_id": "ruler-8192-vt-4795",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "vt",
+    "row": 4795,
+    "tokens": 7911
+   },
+   {
+    "sample_id": "ruler-8192-vt-4958",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "vt",
+    "row": 4958,
+    "tokens": 7910
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    8192,
+    16384
+   ],
+   "per_task": 1,
+   "seed": 1,
+   "source": "ruler",
+   "tag": "val2-",
+   "tasks": null
+  },
+  "n_samples": 13,
+  "methods": [
+   "identity",
+   "kivi_b2",
+   "snapkv_r40_kivi2",
+   "snapkv_r50_kivi2",
+   "snapkv_r60_kivi2"
+  ],
+  "samples": [
+   {
+    "sample_id": "ruler-8192-cwe-3650",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "cwe",
+    "row": 3650,
+    "tokens": 10993
+   },
+   {
+    "sample_id": "ruler-8192-fwe-1247",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "fwe",
+    "row": 1247,
+    "tokens": 7339
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_1-2517",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_1",
+    "row": 2517,
+    "tokens": 7536
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_2-713",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_2",
+    "row": 713,
+    "tokens": 9348
+   },
+   {
+    "sample_id": "ruler-8192-niah_multikey_3-5875",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multikey_3",
+    "row": 5875,
+    "tokens": 9662
+   },
+   {
+    "sample_id": "ruler-8192-niah_multiquery-6223",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multiquery",
+    "row": 6223,
+    "tokens": 7545
+   },
+   {
+    "sample_id": "ruler-8192-niah_multivalue-5023",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_multivalue",
+    "row": 5023,
+    "tokens": 7530
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_1-153",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_1",
+    "row": 153,
+    "tokens": 7876
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_2-3001",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_2",
+    "row": 3001,
+    "tokens": 8058
+   },
+   {
+    "sample_id": "ruler-8192-niah_single_3-2005",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "niah_single_3",
+    "row": 2005,
+    "tokens": 8084
+   },
+   {
+    "sample_id": "ruler-8192-qa_1-1910",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_1",
+    "row": 1910,
+    "tokens": 6017
+   },
+   {
+    "sample_id": "ruler-8192-qa_2-4415",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "qa_2",
+    "row": 4415,
+    "tokens": 7860
+   },
+   {
+    "sample_id": "ruler-8192-vt-4958",
+    "dataset": "RULER (KVPress simonjegou/ruler)",
+    "length_cfg": 8192,
+    "task": "vt",
+    "row": 4958,
+    "tokens": 7910
+   }
+  ]
+ },
+ {
+  "config": {
+   "cap_new_tokens": 64,
+   "lengths": [
+    16384
+   ],
+   "per_task": 1,
+   "seed": 1,
+   "source": "ruler",
+   "tag": "val3-",
+   "tasks": null
+  },
+  "n_samples": 0,
+  "methods": [
+   "identity",
+   "snapkv_r40_kivi2",
+   "snapkv_r50_kivi2",
+   "snapkv_r60_kivi2"
+  ],
+  "samples": []
+ }
+]

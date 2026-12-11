@@ -127,6 +127,10 @@ def make_compressor(cfg: dict):
                         base = evict.streaming_indices(T, keep)
                         idx = base.unsqueeze(0).expand(k.shape[1], -1).to(k.device)
                         entry["span"] = (int(base[0]), keep)     # contiguous parts; idx rebuilt on decode
+                    elif sel == "rocketkv_s1":     # RocketKV stage 1 only (SnapKV++-style: pooling kernel grows with length); stage 2 (decode-time sparse attention) is impossible here
+                        pk = max(7, (T // 512) | 1)
+                        idx = evict.snapkv_indices(queries[l], k, keep, pool=pk).to(k.device)
+                        entry["idx"] = idx.to(torch.int16)
                     else:
                         idx = evict.snapkv_indices(queries[l], k, keep).to(k.device)
                         entry["idx"] = idx.to(torch.int16)

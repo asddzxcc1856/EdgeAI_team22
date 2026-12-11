@@ -62,4 +62,4 @@ def test_observe_prefill_methods_use_observed_scores():
             c.observe_prefill(l, torch.randn(1, T, 4096).bfloat16(), q, k, v)
         out = c.decompress(c.compress([(k, v)] * 2, [q[:, :, -64:]] * 2, {}))
         frac = (out[0][0].abs().sum(-1) > 0).float().mean().item()
-        assert 0.55 < frac < 0.65
+        assert abs(frac - CONFIGS[name]["ratio"]) < 0.05
