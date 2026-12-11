@@ -87,8 +87,34 @@ def test_spread():
     assert torch.equal(c._spread(p)[0], want), c._spread(p)[0]
 
 
+def tc_assets(path, L=3, Hkv=8, D=128):
+    """Fake transform-coding assets: zero means, a random orthonormal basis, decaying variances."""
+    g = torch.Generator().manual_seed(3)
+    Q = torch.linalg.qr(torch.randn(L * Hkv * 2, D, D, generator=g))[0].view(2, L, Hkv, D, D)
+    lam = (2.0 ** -torch.arange(D).float() / 8).expand(L, Hkv, D).contiguous()
+    torch.save({"hidden_size": -1, "mu_k": torch.zeros(L, Hkv, D).half(), "mu_v": torch.zeros(L, Hkv, D).half(),
+                "tc_Fk": Q[0], "tc_lk": lam, "tc_Fv": Q[1], "tc_lv": lam}, path)
+
+
 if __name__ == "__main__":
     test_spread()
+    import tempfile
+    tcp = os.path.join(tempfile.mkdtemp(), "assets_tc.pt")
+    tc_assets(tcp)
+    e = run({"KVS_ASSETS": tcp, "KVS_KEEP": "1.0", "KVS_TCBITS": "8:8", "KVS_RBITS": "8:8", "KVS_RTCBITS": ""},
+            "TC 8:8, keep all")
+    assert e < 0.02, "8-bit transform coding must reproduce attention"
+    run({"KVS_ASSETS": tcp, "KVS_KEEP": "1.0", "KVS_TCBITS": "2:2", "KVS_RTCBITS": ""}, "TC 2:2, keep all")
+    run({"KVS_ASSETS": tcp, "KVS_TCBITS": "1.5:2"}, "default + TC 1.5:2")
+    run({"KVS_ASSETS": tcp}, "default (K TC 1.5, recent K TC 3)")
+    e = run({"KVS_ASSETS": tcp, "KVS_KEEP": "1.0", "KVS_TCBITS": "8:8", "KVS_RTCBITS": "8:8"}, "TC 8:8 + recent TC 8:8")
+    assert e < 0.02, e
+    run({"KVS_ASSETS": tcp, "KVS_TCBITS": "1.25:1.75", "KVS_RTCBITS": "3:3"}, "default + TC 1.25:1.75, recent 3:3")
+    run({"KVS_ASSETS": tcp, "KVS_KEEP": "0.0", "KVS_TCBITS": "1:1", "KVS_RTCBITS": "2:2"}, "recent TC only")
+    e = run({"KVS_ASSETS": tcp, "KVS_KEEP": "1.0", "KVS_TCBITS": "8:0", "KVS_RTCBITS": "8:0", "KVS_BITS": "8:8",
+             "KVS_RBITS": "8:8"}, "K TC 8 + V Hadamard 8")
+    assert e < 0.02, e
+    run({"KVS_ASSETS": tcp, "KVS_TCBITS": "1.5:0", "KVS_RTCBITS": "2:0"}, "K TC 1.5/2, V Hadamard")
     base = {"KVS_ASSETS": "/nonexistent"}
     e = run(dict(base, KVS_KEEP="1.0", KVS_BITS="8:8", KVS_RBITS="8:8"), "keep all, 8-bit")
     assert e < 0.02, "8-bit keep-all must reproduce attention"

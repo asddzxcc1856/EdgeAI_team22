@@ -26,6 +26,9 @@ def parse_cfg(s):
     attrs = {}
     for kv in filter(None, body.split(",")):
         k, v = kv.split("=", 1)
+        if k in ("tc_bits", "rtc_bits"):  # average bits per coordinate, e.g. tc_bits=1.5:2 (stored in eighths)
+            attrs[k] = tuple(int(round(float(x) * 8)) for x in v.split(":"))
+            continue
         attrs[k] = tuple(int(x) for x in v.split(":")) if k in ("rbits", "mbits", "hbits") else (
             v == "1" if k == "use_lzma" else float(v) if k in ("keep", "alpha", "hi", "tail_w") else int(v))
     return name, attrs

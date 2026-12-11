@@ -267,6 +267,50 @@ v4 的壓縮率來自在 compress 內用模型產生並驗證答案（3.1、3.5�
 
 完整長度、不帶 mask 會怎樣：被丟掉的位置只能補 0，而 key 為 0 的 logit 是 0 不是 −∞，仍會分走 attention。所以如果要回傳完整長度，就一定要靠 mask。不帶 mask 又要正確，只有「長度短、每個 head 數量相同」這一種形式。
 
+同隊的佐證：組員送出的 `snapkv_r40_kivi2` 官方只有 22.67。它的 `decompress()` 把丟掉的位置補 0、回傳完整長度、沒有 mask，正是上面這種情況。組員只做量化、不丟 token 的 KVTC 版（v2）官方是 12.41／99.91。兩個結果都和「格式造成崩壞，丟 token 本身不是原因」一致，但我們的短長度版本仍未經官方驗證。
+
+### 4.7 Key 的 transform coding（`submission_tc/`）
+
+組員的 KVTC 版證明 PCA 加 bit 分配在官方可行。我們把它用在保留下來的 token 上，而且只用在 key。
+
+**作法**（每層、每個 KV head）：
+
+- 對 pre-RoPE、扣掉平均的 key，在「query 加權」的空間做 PCA。權重是 question window queries 各 RoPE 維度對（d, d+64）的能量，與 RoPE 旋轉無關。基底由校正資料離線算好，存在 `assets.pt`。
+- 每個樣本實際量測各 PCA 座標的變異數，以 bf16 存進 blob。據此用 greedy 整數 bit 分配（reverse water-filling，Lloyd-Max 誤差），平均 1.5 bits，所以樣本與校正資料不像時也能正確分配。
+- 各座標用 Lloyd-Max 量化，每個向量再乘一個最小平方 scale（8-bit log 碼）。
+- recent window 的 key 也用同樣方法，平均 3 bits。value 不變，仍是 Hadamard（中段 2 bits、recent 4 bits）。
+
+**teacher-forced 結果**（Qwen3-4B，dev 96 題，未含 LZMA）：
+
+| 設定 | 壓縮率 | dNLL |
+|---|---|---|
+| 舊版：keep 0.25，Hadamard K3／V2 | 22.1 | 0.095 |
+| keep 0.25，K TC 2 | 26.9 | 0.086 |
+| keep 0.25，K TC 1.5 | 30.0 | 0.101 |
+| **keep 0.25，K TC 1.5，recent K TC 3（新預設）** | **30.4** | **0.094** |
+| keep 0.25，K TC 1.25 | 31.8 | 0.122 |
+| keep 0.2，K TC 1.5 | 36.4 | 0.136 |
+| keep 0.15，K TC 1.5 | 46.3 | 0.229 |
+
+觀察：
+
+- **value 不能用 TC。** needle 題上，V 2 bits 的 TC 是 dNLL 0.036，Hadamard 是 0.009。key 則相反：TC 3 bits 與 Hadamard 3 bits 相同，並可降到 1.5 bits。
+- K 用 3 bits 與 8 bits 幾乎沒有差別。中段的主要誤差來自 V 2 bits。
+- 在同 bit 數的座標組內再加隨機旋轉（讓分佈接近 Gaussian）沒有幫助，所以關閉。
+- 實作上曾踩到的錯：變異數若用 fp16 存，加權後的 key 變異數可達 1e8 會溢位，解碼成 NaN。已改用 bf16。
+- `assets.pt` 沒有 TC 資料、或模型不符時，自動退回 Hadamard 3:2，結果仍正確，只是壓縮率較低。
+
+`assets.pt` 用 Qwen3-8B 在校正資料（16 題，與 dev／heldout 不重疊）上產生，36.4 MiB。8B 上 key 的加權誤差：TC 1.5 bits 是 0.0116，舊的 Hadamard 3 bits 是 0.0115。
+
+**本地驗證**（兩個 process、含 LZMA，compress.py md5 `706c6e2d…`，assets.pt md5 `6cba7f3a…`）：
+
+| 評測 | 題數 | 舊版 std（no-mask） | 新版 TC |
+|---|---|---|---|
+| Qwen3-8B，組員 benchmark（RULER 4K，cap 64，A1） | 13 | 23.5／102.5 | **30.9／97.5**（只有 cwe 0.2 → 0） |
+| Qwen3-4B，heldout，C／A1／A2 | 96 | 28.6／103.0／103.7／104.2 | **38.1／98.9／101.4／99.0** |
+
+表內格式為「壓縮率／Perf」。新版 Perf 下降 2–5 點，來自少數幾題翻轉（multifieldqa_en −1、qasper +1、niah_multiquery／multivalue 各 −0.25、cwe −0.1）。compress 最長 12.6 秒（4B，16k，RTX 5070 Ti）。
+
 ## 5. 風險與待確認事項
 
 1. **第一個答案 token 的 decode 慣例**：我們同時驗證 C 與 A1，A2 不驗證。若官方採用其他方式（例如 A2），極小預算的樣本可能崩壞（本地 A2 在 k=2–4 時偶爾輸出無關文字）。**建議向主辦確認**。若確認是 C，可設 `KVC_VARIANTS=C`，省下 A1 的驗證成本（見 4.3）。
