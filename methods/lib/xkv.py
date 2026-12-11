@@ -26,9 +26,14 @@ def _dec_mat(d) -> torch.Tensor:
     return quant.dequantize(d["p"], d["s"], d["z"], d["bits"], d["shape"])
 
 
-def _factor(x: torch.Tensor, rank: int, niter: int):
+def _factor(x: torch.Tensor, rank: int, niter: int, energy: float = 0.0):
+    """energy > 0 (STAR-KV-style adaptive rank, here by a spectral-energy threshold instead of the paper's learned soft
+    threshold): keep the smallest r <= rank whose cumulative sigma^2 reaches `energy` of the captured spectrum."""
     r = min(rank, min(x.shape))
     u, s, v = torch.svd_lowrank(x, q=min(r + 8, min(x.shape)), niter=niter)
+    if energy > 0:
+        e = (s[:r] ** 2).cumsum(0) / (s[:r] ** 2).sum()
+        r = int((e < energy).sum().item()) + 1
     u, s, v = u[:, :r], s[:r], v[:, :r]
     rs = s.sqrt()
     return u * rs, (v * rs).t()                  # [T, r], [r, C]
@@ -40,6 +45,7 @@ def make_compressor(cfg: dict):
     lb = cfg.get("lat_bits", 16)
     niter = cfg.get("niter", 2)
     zl = cfg.get("zlib", 0)
+    en = cfg.get("energy", 0.0)
 
     class KVCompressor:
         config = dict(cfg)
@@ -56,7 +62,7 @@ def make_compressor(cfg: dict):
                 for name, i, r in (("k", 0, rk), ("v", 1, rv)):
                     x = torch.cat([l[i][0] for l in lay], dim=0)                       # [n*H, T, D]
                     x = x.transpose(0, 1).reshape(T, -1).float()                    # [T, n*H*D]
-                    a, b = _factor(x, r, niter)
+                    a, b = _factor(x, r, niter, en)
                     ent[name] = (_enc_mat(a, lb), _enc_mat(b, lb))
                 groups.append(ent)
             res = {"groups": groups}

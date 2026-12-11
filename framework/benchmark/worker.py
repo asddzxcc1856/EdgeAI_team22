@@ -26,7 +26,7 @@ def main():
     if device.startswith("cuda"):
         torch.cuda.synchronize()
     t_dec = time.perf_counter() - t1
-    torch.save([(k.cpu(), v.cpu()) for k, v in out], dst)
+    torch.save([tuple(t.cpu() for t in e) for e in out], dst)
     print(json.dumps({"load_s": t_load, "decompress_s": t_dec,
                       "cpu_peak_mb": cpu_peak_rss_mb(), "gpu_peak_mb": gpu_peak_mb()}))
 

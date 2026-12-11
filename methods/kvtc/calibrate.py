@@ -10,7 +10,7 @@ import torch
 from framework.data_loader import dataset_adapters, kv_loader
 from methods.kvtc.kvtc import GROUP, RECENT, SINK, _rope
 
-BUDGETS = {"a0.5": 0.5, "a0.75": 0.75, "a1.0": 1.0, "a1.5": 1.5, "a2.0": 2.0, "a3.0": 3.0}
+BUDGETS = {"a0.5": 0.5, "a0.75": 0.75, "a1.0": 1.0, "a1.25": 1.25, "a1.5": 1.5, "a1.75": 1.75, "a2.0": 2.0, "a2.5": 2.5, "a3.0": 3.0}
 BITS = (0, 1, 2, 4, 8)
 
 

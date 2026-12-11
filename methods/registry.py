@@ -83,6 +83,8 @@ XKV = {   # cross-layer SVD (xKV, ICML'26 algorithm); rank_k/rank_v per layer-gr
     "xkv_g4_r192_288":      dict(group_layers=4, rank_k=192, rank_v=288),
     "xkv_g4_r384_576_q8":   dict(group_layers=4, rank_k=384, rank_v=576, lat_bits=8),
     "xkv_g4_r384_576_q8_z": dict(group_layers=4, rank_k=384, rank_v=576, lat_bits=8, zlib=3),
+    "starkv_e99_q8_z":      dict(group_layers=4, rank_k=640, rank_v=768, energy=0.99, lat_bits=8, zlib=3),
+    "starkv_e97_q8_z":      dict(group_layers=4, rank_k=640, rank_v=768, energy=0.97, lat_bits=8, zlib=3),
     "xkv_g4_r384_576_q4":   dict(group_layers=4, rank_k=384, rank_v=576, lat_bits=4),
     "xkv_g4_r256_384_q4":   dict(group_layers=4, rank_k=256, rank_v=384, lat_bits=4),
 }
@@ -96,7 +98,7 @@ TURBO = {   # TurboQuant-MSE and PolarQuant-style (own reimplementations, method
     "polar_k3_3v3":  dict(mode="polar", bt=3, br=3, v_bits=3),
     "polar_k2_2v3":  dict(mode="polar", bt=2, br=2, v_bits=3),
 }
-KVTC = ["kvtc_a0.5", "kvtc_a0.75", "kvtc_a1.0", "kvtc_a1.5", "kvtc_a2.0", "kvtc_a3.0"]   # reimplementation from paper
+KVTC = ["kvtc_a0.5", "kvtc_a0.75", "kvtc_a1.0", "kvtc_a1.25", "kvtc_a1.5", "kvtc_a1.75", "kvtc_a2.0", "kvtc_a2.5", "kvtc_a3.0"]   # reimplementation from paper
 
 
 def get(name: str):
