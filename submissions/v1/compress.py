@@ -1,4 +1,4 @@
-"""Auto-generated from methods/registry.py::snapkv_r60_kivi2. Do not edit; rebuild with build_submission.py."""
+"""Auto-generated from methods/registry.py::kivi_b2. Do not edit; rebuild with build_submission.py."""
 import math
 
 import torch
@@ -209,12 +209,7 @@ def make_compressor(cfg: dict):
 
 
 
-_Impl = make_compressor({'group': 32,
- 'k_bits': 2,
- 'ratio': 0.6,
- 'residual': 64,
- 'select': 'snapkv',
- 'v_bits': 2})
+_Impl = make_compressor({'group': 32, 'k_bits': 2, 'residual': 64, 'v_bits': 2})
 
 
 class KVCompressor:

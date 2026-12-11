@@ -1,4 +1,4 @@
-# v1 = snapkv_r60_kivi2
-SnapKV selection (keep 60% tokens, last-64-query window, avgpool 7) + KIVI 2-bit (K per-channel, V per-token, group 32, 64-token fp16 residual). No assets.pt (calibration-free).
-Local RULER-4K (37 samples, Qwen3-8B): CR 7.65, Performance 100.3 (local stand-in scorer). 8K/16K validation: experiments/results/*val2-* (pending).
-Alternative with higher CR but thinner margin: snapkv_r40_kivi2 (CR 10.84, Perf ~94-95).
+# v1 = kivi_b2 (pure KIVI 2-bit, no token eviction)
+Replaced snapkv_r60_kivi2 after the leaderboard showed snapkv_r40_kivi2 at CR 12.00 / Performance 22.67
+(token eviction hurts the hidden test set). K per-channel / V per-token, group 32, 64-token fp16 residual window.
+No assets.pt. Local RULER-4K: CR ~4.9, Performance ~100-104 (stand-in scorer).
