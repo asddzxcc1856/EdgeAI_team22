@@ -45,7 +45,7 @@ CONFIGS = {
 
 # Official implementations (upstream code unmodified; see methods/adapters and literature/reproduction_status.md)
 def _official():
-    from methods.adapters import kvfactory as kf
+    from methods.adapters import kvfactory as kf, oscar as oc
     return {
         "official_snapkv_r50":      lambda: kf.make_compressor("snapkv", 0.50),
         "official_snapkv_r25":      lambda: kf.make_compressor("snapkv", 0.25),
@@ -57,12 +57,21 @@ def _official():
         "official_snapkv_r60_kivi2": lambda: kf.make_compressor("snapkv", 0.60, 2, 2),
         "official_snapkv_r40_kivi2": lambda: kf.make_compressor("snapkv", 0.40, 2, 2),
         "official_pyramidkv_r50_kivi2": lambda: kf.make_compressor("pyramidkv", 0.50, 2, 2),
+        # OScaR (official transforms + real packing)
+        "official_oscar_k2v2":      lambda: oc.make_compressor(2, 2),
+        "official_oscar_k2v2_z":    lambda: oc.make_compressor(2, 2, zl=3),
+        "official_oscar_k2v2_r64":  lambda: oc.make_compressor(2, 2, res=64),
+        "official_oscar_k3v2":      lambda: oc.make_compressor(3, 2),
+        "official_oscar_k4v2":      lambda: oc.make_compressor(4, 2),
+        "official_oscar_k4v4":      lambda: oc.make_compressor(4, 4),
     }
 
 
 OFFICIAL_NAMES = ["official_snapkv_r50", "official_snapkv_r25", "official_pyramidkv_r50", "official_pyramidkv_r25",
                   "official_snapkv_r50_kivi4", "official_snapkv_r25_kivi4", "official_snapkv_r50_kivi2",
-                  "official_snapkv_r60_kivi2", "official_snapkv_r40_kivi2", "official_pyramidkv_r50_kivi2"]
+                  "official_snapkv_r60_kivi2", "official_snapkv_r40_kivi2", "official_pyramidkv_r50_kivi2",
+                  "official_oscar_k2v2", "official_oscar_k2v2_z", "official_oscar_k2v2_r64", "official_oscar_k3v2",
+                  "official_oscar_k4v2", "official_oscar_k4v4"]
 
 
 XKV = {   # cross-layer SVD (xKV, ICML'26 algorithm); rank_k/rank_v per layer-group, lat_bits = latent quantisation
