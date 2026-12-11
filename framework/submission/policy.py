@@ -9,7 +9,7 @@ import ast
 MAX_PY_BYTES = 512 * 1024
 MAX_ASSETS_BYTES = 100 * 1024 * 1024
 ALLOWED_IMPORTS = {"torch", "math", "typing", "collections", "itertools", "functools", "dataclasses",
-                   "enum", "struct", "io", "copy", "heapq", "bisect", "numpy", "__future__", "random", "zlib"}
+                   "enum", "struct", "io", "copy", "heapq", "bisect", "numpy", "__future__", "random", "zlib", "os"}
 BANNED_CALLS = {"eval", "exec", "compile", "__import__", "open", "input", "breakpoint"}
 BANNED_ATTRS = {"__subclasses__", "__globals__", "__builtins__", "__class__", "__bases__", "__mro__"}
 

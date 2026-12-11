@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from methods.registry import CONFIGS, XKV  # noqa: E402
+from methods.registry import CONFIGS, XKV, KVTC  # noqa: E402
 
 LIB = ROOT / "methods" / "lib"
 
@@ -28,7 +28,25 @@ def _body(name, subs):
     return s
 
 
+def build_kvtc(name, out_dir):
+    import shutil
+    budget = name.split("_")[1]
+    src = (ROOT / "methods" / "kvtc" / "kvtc.py").read_text()
+    src += (f"\n\n_Impl = make_compressor({budget!r})\n\n\n"
+            "class KVCompressor:\n    query_window = 64\n\n"
+            "    def __init__(self, model=None, tokenizer=None):\n        self._impl = _Impl(model, tokenizer)\n\n"
+            "    def compress(self, kv, queries, info):\n        return self._impl.compress(kv, queries, info)\n\n"
+            "    def decompress(self, compressed):\n        return self._impl.decompress(compressed)\n")
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "compress.py").write_text(src)
+    shutil.copy(ROOT / "methods" / "kvtc" / "assets.pt", out / "assets.pt")
+    return out / "compress.py"
+
+
 def build(name, out_dir):
+    if name in KVTC:
+        return build_kvtc(name, out_dir)
     xk = name in XKV
     cfg = XKV[name] if xk else CONFIGS[name]
     head = (f'"""Auto-generated from methods/registry.py::{name}. Do not edit; rebuild with build_submission.py."""\n'
