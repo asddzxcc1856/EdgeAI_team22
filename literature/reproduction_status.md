@@ -126,3 +126,7 @@ FLATTENABLE: kvzip.py now runs the repeat pass with a hand-written layer loop ov
 ## PuzzleKV (arXiv 2608.23843, paper found by web search, PDF in literature/papers/) - implemented from the paper, methods/lib/puzzle.py
 Page-wise (P=32) truncated SVD per layer/head, ranks (rK,rV)=(16,14) = paper default, sink 32 + window 128 dense, optional int4 factors + zlib; no code released by the authors.
 RULER 4K (25 q): puzzlekv_r16_14 CR 1.65 / 100.0; puzzlekv_r16_14_q4_z 5.90 / 100.3 (eligible); puzzlekv_r8_6_q4_z 9.56 / 25.5 (fail). Well below KVTC (CR 10-13 at ~100). Post-RoPE keys, decompress-to-dense (no mixed-attention kernel).
+
+## Harder local test (RULER 8K, vt/cwe/fwe/qa_1/qa_2/niah_multikey_3/multivalue/multiquery, cap 128 new tokens, ~17 q) - 2026-12-11
+kvtc_a1.0 17.22 / 100.8, kvtc_a1.5 12.45 / 100.7, snapkv_r40_kivi2 11.92 / 100.0, snapkv_r60_kivi2 8.18 / 87.2, kivi_b2_z 5.71 / 98.4.
+SnapKV r40 still does NOT collapse locally (leaderboard: 22.67) -> the gap is not explained by task difficulty/length alone; suspects: question position / multi-question contexts / chat template / long reasoning generation in the hidden set (unverified).
