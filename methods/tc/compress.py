@@ -17,6 +17,7 @@ import time
 import zlib
 
 import torch
+from transformers.cache_utils import DynamicCache
 from transformers.models.qwen3.modeling_qwen3 import apply_rotary_pos_emb
 
 # ---- config ----
@@ -39,6 +40,10 @@ AM_LAM = 1.0          # weight of the log-mass (logsumexp) term
 AM_POSJIT = 256
 AM_MAXT = 1024        # heads keeping more entries than this are not optimized (dense heads; speed)
 AM_SELFQ = 0          # also use the last AM_SELFQ prefill queries (grader-provided `queries`, natural reading) as probes
+SELFQ_GEN = 0         # self-study: greedily generate this many tokens of likely questions+answers about the context,
+SELFQ_W = 0.0         #   use their queries as AM probes; selection score s = max(s, SELFQ_W * their max-attention)
+SELFQ_TEXT = ("\n\nBefore anything else, write 6 short questions a reader might be asked about specific details of the text "
+              "above (names, numbers, facts, frequent items), each followed by its answer.")
 AM_KEYS = True        # optimize keys (else values only)
 REFIT_V = False       # re-solve kept V (ridge LS) so attention outputs of reconstruction queries match the full cache
 REFIT_NQ = 1024       # sampled reconstruction positions (x4 query heads per kv head)
@@ -243,6 +248,28 @@ class KVCompressor:
                 c1 = min(T, c0 + CHUNK)
                 H[:, c0:c1] = H[:, c0:c1] + layer.mlp(layer.post_attention_layernorm(H[:, c0:c1]))
         return smax, Qc
+
+    @torch.no_grad()
+    def _selfstudy(self, kv, S):
+        """greedy-generate SELFQ_GEN tokens after SELFQ_TEXT on top of the full cache (cache untouched) -> feed ids"""
+        dev = kv[0][0].device
+        prompt = self.tok(SELFQ_TEXT + SUFFIX, add_special_tokens=False)["input_ids"]
+        cache = DynamicCache()
+        for li in range(N_LAYERS):
+            cache.update(kv[li][0], kv[li][1], li)
+        x = torch.tensor([prompt], device=dev)
+        out = list(prompt)
+        eos = {151645, 151643}
+        for _ in range(SELFQ_GEN):
+            lg = self.model(input_ids=x, past_key_values=cache, use_cache=True, logits_to_keep=1).logits
+            t = int(lg[0, -1].argmax())
+            if t in eos:
+                break
+            out.append(t)
+            x = torch.tensor([[t]], device=dev)
+        del cache
+        self._sq_text = self.tok.decode(out[len(prompt):])[:400]
+        return out
 
     def _am(self, kv, Qc, keep, S, T, nraw, extra=None):
         """In place: per (layer, kv-head), optimize the kept entries' K (RoPE'd) and V with Adam so that, for probe
@@ -533,6 +560,18 @@ class KVCompressor:
             smax, Qc = self._score(kv, feed, S)
         finally:
             N_QCOMP = nq0
+        sq_q = None
+        if SELFQ_GEN:
+            sfeed = self._selfstudy(kv, S)
+            nq0 = N_QCOMP
+            N_QCOMP = len(sfeed)
+            try:
+                ssm, sq_q = self._score(kv, sfeed, S)
+            finally:
+                N_QCOMP = nq0
+            if SELFQ_W:
+                smax = torch.maximum(smax, SELFQ_W * ssm)
+            del ssm
         torch.cuda.synchronize()
         t1 = time.time()
         if VNORM:
@@ -566,6 +605,11 @@ class KVCompressor:
                 W = queries[0].shape[2]
                 extra = ([queries[li][0].transpose(0, 1).float() for li in range(N_LAYERS)],   # [W, 32, 128]
                          torch.arange(S - W, S, device=dev))
+            if sq_q is not None:                                              # self-study queries at S..S+len
+                W2 = sq_q[0].shape[0]
+                sq = ([sq_q[li] for li in range(N_LAYERS)], torch.arange(S, S + W2, device=dev))
+                extra = sq if extra is None else ([torch.cat([extra[0][li], sq[0][li]], 0) for li in range(N_LAYERS)],
+                                                  torch.cat([extra[1], sq[1]]))
             amst = self._am(kv, Qc, s >= top[ktot - 1], S, len(feed), nraw, extra)
         cos, sin = _rope_cs(torch.arange(S, device=dev), self.inv_freq)
         prev = torch.zeros_like(s, dtype=torch.bool)
@@ -602,7 +646,7 @@ class KVCompressor:
         if dup is not None:
             out["dup"] = dup
         torch.cuda.synchronize()
-        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), nfit=nfit, **mstat, **amst, lnv_mean=round(float(self._lnv.mean()), 3),
+        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), nfit=nfit, **mstat, **amst, sq_text=getattr(self, "_sq_text", ""), lnv_mean=round(float(self._lnv.mean()), 3),
                                lnv_med=round(float(self._lnv.median()), 3), lnv_max=round(float(self._lnv.max()), 3), t_score=round(t1 - t0, 2),
                                t_quant=round(time.time() - t1, 2))
         return out
