@@ -15,8 +15,10 @@ from transformers.models.qwen3.modeling_qwen3 import apply_rotary_pos_emb
 
 # ---- config ----
 KEEP = 0.2            # fraction of (layer, kv-head, token) entries kept, besides forced tokens
-SELECT = "head"       # "layer": same tokens for all heads of a layer (no mask) | "head": per head (bool mask)
-ALLOC = "global"      # "global": one score threshold over all layers | "per_layer": KEEP in every layer
+SELECT = "head"       # "head": per head (bool mask) | "head_pad"/"head_eq": per head, equal count per layer (no
+                      # mask; pad = every head filled to the layer max, eq = layer mean) | "layer": same tokens per layer
+ALLOC = "global"      # "global": top KEEP over all layers | "per_layer": KEEP in every layer | "abs": score >= TAU
+TAU = 0.01
 K_BITS = 4
 V_BITS = 4
 COMP = False          # per-(layer, head) compensation token for the dropped entries
@@ -309,7 +311,12 @@ class KVCompressor:
         s = s.masked_fill(forced, float("inf"))
         nfree = s[..., 0].numel() * max(0, S - int(forced.sum()))
         k = int(round(KEEP * nfree)) + int(forced.sum()) * s[..., 0].numel()
-        if ALLOC == "global":
+        sq = s[torch.isfinite(s)].float()
+        qs = torch.quantile(sq[torch.randperm(sq.numel(), device=dev)[:1000000]],
+                            torch.tensor([0.8, 0.85, 0.9, 0.93, 0.95, 0.97], device=dev)).tolist()
+        if ALLOC == "abs":
+            keep = s >= TAU
+        elif ALLOC == "global":
             flat = s.flatten()
             k = max(1, min(k, flat.numel()))
             thr = flat.topk(k).values[-1]
@@ -321,6 +328,14 @@ class KVCompressor:
         if SELECT == "layer":
             keep = keep[:, None, :].expand(-1, N_KV, -1)
         keep = keep | forced
+        if SELECT in ("head_pad", "head_eq"):
+            # same count for every head of a layer -> no mask needed at decode time
+            cnt = keep.sum(-1)                                                     # [36, 8]
+            Ls = cnt.amax(-1) if SELECT == "head_pad" else cnt.float().mean(-1).round().long()
+            keep = torch.zeros_like(keep)
+            for li in range(N_LAYERS):
+                idx = s[li].topk(int(Ls[li]), dim=-1).indices
+                keep[li].scatter_(-1, idx, True)
         out = {"n": keep.sum(-1).to(torch.int16), "kb": K_BITS, "vb": V_BITS,
                "k": _quant(torch.cat([kv[li][0][0][keep[li]] for li in range(N_LAYERS)]), K_BITS),
                "v": _quant(torch.cat([kv[li][1][0][keep[li]] for li in range(N_LAYERS)]), V_BITS)}
@@ -330,7 +345,7 @@ class KVCompressor:
             ck, cv = self._compensation(kv, Qc, keep)
             out["ck"], out["cv"] = ck.to(torch.bfloat16), cv.to(torch.bfloat16)
         torch.cuda.synchronize()
-        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), t_score=round(t1 - t0, 2),
+        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), q=[round(x, 5) for x in qs], t_score=round(t1 - t0, 2),
                                t_quant=round(t2 - t1, 2), t_comp=round(time.time() - t2, 2))
         return out
 

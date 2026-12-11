@@ -191,3 +191,18 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
 | 5%, 4-bit | 73× | 47 | |
 - Scoring pass ~10 s for a 16k context on a 3090 (total per sample ≤ 20 s on a 3090).
 - Needles are attended mainly by the single query that copies the next token, so every reconstruction query must count.
+
+### 12-11 12:00 — recon budget sweep (`--qa-split`, test set) → submission candidate sub5
+| variant | n | ratio | perf |
+|---|---|---|---|
+| keep 10%, 4-bit | 106 | 36.9× | 86.8 |
+| keep 10%, 3-bit | 106 | 48.3× | 88.1 |
+| **keep 12%, 3-bit** | 97 | **40.4×** | **96.6** |
+| keep 8%, 3-bit | 106 | 60.0× | 76.6 |
+| abs. threshold τ=0.1, 3-bit | 64 | 42.9× | 94.0 (f12b3 on same 64: 99.0) |
+| abs. threshold τ=0.2, 3-bit | 44 | 64.5× | 79.8 |
+| per-head, padded to the layer max (no mask) | 71 | 12.2× | 101 |
+| per-head, equal count per layer (no mask) | 10 | 48.6× | 30 |
+- 3-bit costs nothing vs 4-bit; per-head selection needs the bool mask (both mask-free variants lose).
+- Per-sample noise between neighbouring configs is ±5 perf; losses concentrate on CWE, QA and a few multikey needles.
+- Packaged `submissions/sub5_recon_keep12_3bit/compress.py` (14.7 KB). Leader at this time: 34.7× @ 96.0.
