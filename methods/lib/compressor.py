@@ -16,6 +16,7 @@ def make_compressor(cfg: dict):
     G, R = cfg.get("group", 32), cfg.get("residual", 0)
     rank, key_mode = cfg.get("rank", 0), cfg.get("key_mode", "channel")
     zl = cfg.get("zlib", 0)               # >0: lossless zlib level on packed bytes (domain E)
+    think = cfg.get("think", 0.0)         # fraction of K channels pruned (ThinK)
     exact = cfg.get("exact", False)      # True: return only the kept tokens (L < seq_len), no zero-fill
 
     class KVCompressor:
@@ -51,6 +52,10 @@ def make_compressor(cfg: dict):
                     if sel == "adakv":     # zero the padding rows (masked out at decompress)
                         padm = (torch.arange(idx.shape[1], device=k.device)[None, :] < cnt[:, None]).view(1, -1, idx.shape[1], 1)
                         k, v = k * padm, v * padm
+                if think:
+                    ci = evict.think_channels(queries[l], k, think).to(k.device)
+                    entry["ci"] = ci.to(torch.uint8)
+                    k = torch.gather(k, 3, ci.view(1, *ci.shape)[:, :, None, :].expand(1, -1, k.shape[2], -1))
                 entry["k"] = kvcodec.encode(k, "key", kb, G, R, rank, key_mode)
                 entry["v"] = kvcodec.encode(v, "value", vb, G, R, rank)
                 layers.append(entry)
@@ -62,6 +67,10 @@ def make_compressor(cfg: dict):
             out = []
             for e in c["layers"]:
                 k, v = kvcodec.decode(e["k"]), kvcodec.decode(e["v"])
+                if "ci" in e:
+                    full = k.new_zeros(k.shape[0], k.shape[1], k.shape[2], 128)
+                    full.scatter_(3, e["ci"].long().view(1, *e["ci"].shape)[:, :, None, :].expand(1, -1, k.shape[2], -1), k)
+                    k = full
                 T = e["T"]
                 if sel == "adakv":
                     cnt = e["cnt"].long()

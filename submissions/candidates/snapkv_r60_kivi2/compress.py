@@ -1,5 +1,6 @@
 """Auto-generated from methods/registry.py::snapkv_r60_kivi2. Do not edit; rebuild with build_submission.py."""
 import math
+import zlib
 
 import torch
 import torch.nn.functional as F
@@ -49,6 +50,40 @@ def dequantize(packed, scale, zero, bits: int, shape) -> torch.Tensor:
         n *= s
     codes = unpack(packed, bits, n).view(shape).float()
     return codes * scale.float() + zero.float()
+
+
+import zlib
+
+
+MIN_BYTES = 4096
+
+
+def wrap(obj, level: int = 3):
+    if isinstance(obj, torch.Tensor):
+        if obj.dtype == torch.uint8 and obj.numel() >= MIN_BYTES:
+            raw = obj.detach().cpu().contiguous().numpy().tobytes()
+            z = zlib.compress(raw, level)
+            if len(z) < len(raw):
+                return {"__z": torch.frombuffer(bytearray(z), dtype=torch.uint8).clone().to(obj.device),
+                        "n": obj.numel(), "shape": tuple(obj.shape)}
+        return obj
+    if isinstance(obj, dict):
+        return {k: wrap(v, level) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return type(obj)(wrap(v, level) for v in obj)
+    return obj
+
+
+def unwrap(obj):
+    if isinstance(obj, dict):
+        if "__z" in obj:
+            dev = obj["__z"].device                      # wherever the loader placed the payload
+            raw = zlib.decompress(obj["__z"].cpu().numpy().tobytes())
+            return torch.frombuffer(bytearray(raw), dtype=torch.uint8).clone().view(obj["shape"]).to(dev)
+        return {k: unwrap(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return type(obj)(unwrap(v) for v in obj)
+    return obj
 
 
 
@@ -149,6 +184,59 @@ def scatter_zero(xk: torch.Tensor, idx: torch.Tensor, T: int) -> torch.Tensor:
     return out
 
 
+def adakv_indices(q, k, keep: int, pool: int = 7, sink: int = 4, alpha: float = 0.2):
+    """Ada-KV head-adaptive budget (Feng et al., NeurIPS 2025; allocation logic mirrors the official
+    `update_kv_gqa` of FFY0/AdaKV): per KV head, SnapKV window scores outside the observation window are sorted;
+    the top Hkv*(keep-W) scores over ALL heads jointly decide how many tokens each head keeps; the count is then
+    blended with a uniform floor: cap_h = round(n_h*(1-alpha) + alpha*(keep-W)). Window and sink are always kept.
+    -> (idx [Hkv, Lmax] int64 padded with 0, cnt [Hkv] number of valid entries (including window/sink))."""
+    Hkv, T = k.shape[1], k.shape[2]
+    Hq, Tq = q.shape[1], q.shape[2]
+    Tq = min(Tq, T)
+    base = max(1, min(keep, T) - Tq)
+    g = Hq // Hkv
+    qq = q[:, :, -Tq:].float()
+    kk = k.float().repeat_interleave(g, dim=1)
+    logits = qq @ kk.transpose(-1, -2) / math.sqrt(qq.shape[-1])
+    pos_q = torch.arange(T - Tq, T, device=q.device).view(Tq, 1)
+    mask = torch.arange(T, device=q.device).view(1, T) > pos_q
+    p = torch.softmax(logits.masked_fill(mask, float("-inf")), dim=-1)
+    score = p.sum(dim=2).view(1, Hkv, g, T).sum(dim=2)[0]
+    if pool > 1:
+        score = F.avg_pool1d(score.unsqueeze(0), pool, stride=1, padding=pool // 2).squeeze(0)[:, :T]
+    score = score[:, :T - Tq].clone()
+    score[:, :min(sink, T - Tq)] = float("inf")
+    L = score.shape[1]
+    if base >= L:
+        idx = torch.arange(T, device=q.device).unsqueeze(0).expand(Hkv, -1).contiguous()
+        return idx, torch.full((Hkv,), T, device=q.device, dtype=torch.long)
+    srt, order = score.sort(dim=-1, descending=True)
+    top = torch.topk(srt.reshape(-1), k=Hkv * base).indices // L
+    cnt = torch.zeros(Hkv, device=q.device, dtype=torch.long).scatter_add_(0, top, torch.ones_like(top))
+    floor = int(base * alpha)
+    cap = torch.round(cnt.float() * (1 - alpha) + floor).long().clamp(1, L)
+    Lm = int(cap.max()) + Tq
+    idx = torch.zeros(Hkv, Lm, dtype=torch.long, device=q.device)
+    for h in range(Hkv):
+        sel = order[h, :cap[h]].sort().values
+        idx[h, :cap[h]] = sel
+        idx[h, cap[h]:cap[h] + Tq] = torch.arange(T - Tq, T, device=q.device)
+    return idx, cap + Tq
+
+
+def think_channels(q, k, prune: float):
+    """ThinK (Xu et al., 2024; query-driven key-channel pruning). Score of channel c for a KV head =
+    sum over its query-group heads of || Q_obs[:, c] (K[:, c])^T ||_F = ||Q_obs[:, c]||_2 * ||K[:, c]||_2.
+    Keep the top round(D*(1-prune)) channels. q [1,Hq,Tq,D], k [1,Hkv,T,D] -> idx [Hkv, keep] sorted."""
+    Hkv, D = k.shape[1], k.shape[3]
+    Hq = q.shape[1]
+    g = Hq // Hkv
+    qn = q.float().norm(dim=2).view(1, Hkv, g, D).sum(2)[0]        # [Hkv, D]
+    kn = k.float().norm(dim=2)[0]                                   # [Hkv, D]
+    keep = max(1, int(round(D * (1 - prune))))
+    return (qn * kn).topk(keep, dim=-1).indices.sort(dim=-1).values
+
+
 
 
 
@@ -159,6 +247,9 @@ def make_compressor(cfg: dict):
     kb, vb = cfg.get("k_bits", 16), cfg.get("v_bits", 16)
     G, R = cfg.get("group", 32), cfg.get("residual", 0)
     rank, key_mode = cfg.get("rank", 0), cfg.get("key_mode", "channel")
+    zl = cfg.get("zlib", 0)               # >0: lossless zlib level on packed bytes (domain E)
+    think = cfg.get("think", 0.0)         # fraction of K channels pruned (ThinK)
+    exact = cfg.get("exact", False)      # True: return only the kept tokens (L < seq_len), no zero-fill
 
     class KVCompressor:
         config = dict(cfg)
@@ -178,7 +269,11 @@ def make_compressor(cfg: dict):
                 entry = {"T": T}
                 if sel:
                     keep = max(1, int(round(T * self._layer_ratio(l, L))))
-                    if sel == "streaming":
+                    if sel == "adakv":
+                        idx, cnt = adakv_indices(queries[l], k, keep)
+                        entry["cnt"] = cnt.to(torch.int32)
+                        entry["idx"] = idx.to(torch.int16)
+                    elif sel == "streaming":
                         base = streaming_indices(T, keep)
                         idx = base.unsqueeze(0).expand(k.shape[1], -1).to(k.device)
                         entry["span"] = (int(base[0]), keep)     # contiguous parts; idx rebuilt on decode
@@ -186,22 +281,41 @@ def make_compressor(cfg: dict):
                         idx = snapkv_indices(queries[l], k, keep).to(k.device)
                         entry["idx"] = idx.to(torch.int16)
                     k, v = gather(k, idx), gather(v, idx)
+                    if sel == "adakv":     # zero the padding rows (masked out at decompress)
+                        padm = (torch.arange(idx.shape[1], device=k.device)[None, :] < cnt[:, None]).view(1, -1, idx.shape[1], 1)
+                        k, v = k * padm, v * padm
+                if think:
+                    ci = think_channels(queries[l], k, think).to(k.device)
+                    entry["ci"] = ci.to(torch.uint8)
+                    k = torch.gather(k, 3, ci.view(1, *ci.shape)[:, :, None, :].expand(1, -1, k.shape[2], -1))
                 entry["k"] = kv_encode(k, "key", kb, G, R, rank, key_mode)
                 entry["v"] = kv_encode(v, "value", vb, G, R, rank)
                 layers.append(entry)
-            return {"cfg": 1, "layers": layers, "H": kv[0][0].shape[1]}
+            res = {"cfg": 1, "layers": layers, "H": kv[0][0].shape[1]}
+            return wrap(res, zl) if zl else res
 
         def decompress(self, c):
+            c = unwrap(c) if zl else c
             out = []
             for e in c["layers"]:
                 k, v = kv_decode(e["k"]), kv_decode(e["v"])
+                if "ci" in e:
+                    full = k.new_zeros(k.shape[0], k.shape[1], k.shape[2], 128)
+                    full.scatter_(3, e["ci"].long().view(1, *e["ci"].shape)[:, :, None, :].expand(1, -1, k.shape[2], -1), k)
+                    k = full
                 T = e["T"]
+                if sel == "adakv":
+                    cnt = e["cnt"].long()
+                    m = (torch.arange(k.shape[2], device=k.device)[None, :] < cnt[:, None]).unsqueeze(0)
+                    out.append((k, v, m))
+                    continue
                 if sel:
                     if "idx" in e:
                         idx = e["idx"].long()
                     else:
                         idx = streaming_indices(T, e["span"][1]).unsqueeze(0).expand(c["H"], -1).to(k.device)
-                    k, v = scatter_zero(k, idx, T), scatter_zero(v, idx, T)
+                    if not exact:
+                        k, v = scatter_zero(k, idx, T), scatter_zero(v, idx, T)
                 out.append((k, v))
             return out
 

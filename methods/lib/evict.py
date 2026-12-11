@@ -88,3 +88,16 @@ def adakv_indices(q, k, keep: int, pool: int = 7, sink: int = 4, alpha: float = 
         idx[h, :cap[h]] = sel
         idx[h, cap[h]:cap[h] + Tq] = torch.arange(T - Tq, T, device=q.device)
     return idx, cap + Tq
+
+
+def think_channels(q, k, prune: float):
+    """ThinK (Xu et al., 2024; query-driven key-channel pruning). Score of channel c for a KV head =
+    sum over its query-group heads of || Q_obs[:, c] (K[:, c])^T ||_F = ||Q_obs[:, c]||_2 * ||K[:, c]||_2.
+    Keep the top round(D*(1-prune)) channels. q [1,Hq,Tq,D], k [1,Hkv,T,D] -> idx [Hkv, keep] sorted."""
+    Hkv, D = k.shape[1], k.shape[3]
+    Hq = q.shape[1]
+    g = Hq // Hkv
+    qn = q.float().norm(dim=2).view(1, Hkv, g, D).sum(2)[0]        # [Hkv, D]
+    kn = k.float().norm(dim=2)[0]                                   # [Hkv, D]
+    keep = max(1, int(round(D * (1 - prune))))
+    return (qn * kn).topk(keep, dim=-1).indices.sort(dim=-1).values

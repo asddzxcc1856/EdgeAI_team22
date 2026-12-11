@@ -7,3 +7,5 @@ datasets/**/*.pt
 datasets/external/
 methods/upstream/*/
 methods/kvtc/assets.pt
+
+submissions/candidates/*/assets.pt

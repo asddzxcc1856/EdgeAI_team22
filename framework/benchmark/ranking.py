@@ -19,7 +19,14 @@ def summarize(d: Path) -> dict:
     rows = [json.loads(l) for l in open(d / "raw_results.jsonl")]
     ok = [r for r in rows if r["status"] == "success" and "score" in r]
     bad = len(rows) - len(ok)
-    mean = lambda f: sum(f(r) for r in ok) / max(1, len(ok))
+    def mean(f):    # tensor-level metrics are undefined for variable-length (real eviction) outputs -> NaN
+        v = []
+        for r in ok:
+            try:
+                v.append(f(r))
+            except (KeyError, TypeError):
+                pass
+        return sum(v) / len(v) if v else float("nan")
     bench = f"{cfg.get('source', 'files')}-L{'+'.join(map(str, cfg.get('lengths', [])))}-p{cfg.get('per_task', '')}-s{cfg.get('seed', '')}-c{cfg.get('cap_new_tokens')}" \
         if cfg.get("source", "files") != "files" else f"files-{cfg.get('split', '')}"
     s = {"method": cfg["method"].replace("registry:", ""), "dir": d.name, "n": len(rows), "n_fail": bad, "bench": bench}
