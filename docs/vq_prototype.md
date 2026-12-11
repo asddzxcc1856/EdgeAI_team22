@@ -11,7 +11,9 @@ quantization does better than any VQ tried here and needs no codebooks.
 ## Setup
 
 - Code: `tools/vq_proto_collect.py` (GPU, taps `methods/tc` `_encode`) and `tools/vq_proto.py` (modes train / eval / stage1 /
-  rvq / diag). Collected tensors and results are in `scratch_vq/` (`{calib,dev}_L<li>.pt`, `pq_{k,v}.pt`, `res_*.pt`).
+  rvq / diag). Results are in `scratch_vq/` (`pq_{k,v}.pt` codebooks, `res_*.pt`). To save space, the calibration tensors
+  were deleted afterwards and `dev_L<li>.pt` now holds only dev sample 0, which the ECSQ self-test uses. Rerun the
+  collect jobs to reproduce the full study.
 - Entries: only the entries tc actually codes. tc ran with KEEP=0.16 (16.1% kept, the first token is raw), and y = F(x − mu)
   comes from `methods/tc/assets.pt`. K has RoPE removed, as in tc.
 - Training data: 16 contexts of about 9.5k tokens each built from `calib/texts.json`. 14 contexts are used for training and 2 are held out to
