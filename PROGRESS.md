@@ -394,3 +394,14 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   tce k22b160 56.8× / 85.4 on 38 samples). → building methods/tcpa = tcp + AM, single assets.pt.
 - Running: AM + 1.5-bit (tc) at 10/12/16% keep; AM with prefill queries / self-study probes (model generates Q&A
   about the context; its queries as extra probes).
+
+## 12-12 07:30 CST — AM with real coding: same quality at ~1.55× the ratio
+- Hard set (110): AM + tc 1.5 bit: 10% keep 100.1× / 77.9 · 12% 84.2× / 81.8 · 16% 63.9× / 85.3 (71 samples; sub8
+  81.5 on the same) · 4-bit 16% 32.4× / 90.7. sub8 (no AM) 64.0× / 78.1 → AM at 100× ≈ sub8 at 64×.
+- Coding still costs ~5 points on top of AM at 16% (90.7 → 85.3) → quantization-aware AM (`AM_QAT`, tools/patch_qam.py,
+  methods/tcq): quantizer stats frozen from the pre-AM data, exact tc quantizer inside the Adam loop with a
+  straight-through gradient, encoder reuses the frozen stats → Adam chooses the codes. Running at 10% keep.
+- Combined methods queued first: chunk selection + AM (tc__chm64am16 / chm64am16b192, selection agent), tcpa =
+  predictive coding + AM (coding agent; one 90.6 MiB assets.pt; worst case 29 s compress+decompress on a 4090).
+- Cluster: the 12-h limit killed both PRO 6000 workers (node now reserved); added 4 workers on cp09/13/16 (3090,
+  slow NFS → ~45 min model load).
