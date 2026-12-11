@@ -53,7 +53,7 @@ def make_compressor(cfg: dict):
                 H, T, D = lay[0][0].shape[1], lay[0][0].shape[2], lay[0][0].shape[3]
                 ent = {"n": len(lay), "H": H, "T": T, "D": D}
                 for name, i, r in (("k", 0, rk), ("v", 1, rv)):
-                    x = torch.cat([l[i][0].transpose(0, 1) for l in lay], dim=0)    # [n*H, T, D]
+                    x = torch.cat([l[i][0] for l in lay], dim=0)                       # [n*H, T, D]
                     x = x.transpose(0, 1).reshape(T, -1).float()                    # [T, n*H*D]
                     a, b = _factor(x, r, niter)
                     ent[name] = (_enc_mat(a, lb), _enc_mat(b, lb))

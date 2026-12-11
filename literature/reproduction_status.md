@@ -62,3 +62,16 @@ Use the **official** implementation wherever one exists (adapted to `compress(kv
 | OSCAR (2026-05) | 2-bit; in SealKV's Qwen3-8B RULER-64K table 73.1 at 3.0 bit vs 86.5 BF16 | official repo cloned | lower priority |
 | KVarN, TriAttention, BeaconKV (2026) | evaluated on long-reasoning decoding (MATH/AIME), not prefill-KV retrieval | - | different scenario, deferred |
 | RestoreKV, TrimKV, Fast KVzip | need trained LoRA / retention gates per model | - | deferred |
+
+## New-direction evidence (2026-12-11, RULER 4K, seed 3, ~22-25 samples/method, local stand-in scorer; NOT official)
+| method | CR | Performance | note |
+|---|---|---|---|
+| snapkv_r40_kivi2 (zero-fill) | 10.84 | 92.5 | v1 family |
+| snapkv_r40_kivi2_ex (real eviction, variable L) | 10.84 | 93.7 | removes zero-vector dilution; +1.2 |
+| snapkv_r30_kivi2_ex | 13.66 | 89.1 | |
+| snapkv_r25/r20_kivi2_ex | 15.66 / 18.34 | 73.3 / 65.2 | below 95 |
+| xKV-style (G=4 layers, rank 384/576, fp16 latents) | 4.22 | 100.6 | own implementation of the official fake_svd algorithm |
+| xKV-style + 8-bit latents | 8.40 | 99.1 | competitive with SnapKV+KIVI2 at similar CR, does not clearly dominate |
+| xKV-style + 4-bit latents | 16.71 | 72.2 | too lossy |
+| xKV-style rank 256/384 (fp16 / 4-bit) | 6.33 / 24.97 | 70.7 / 42.4 | rank too low for Qwen3-8B at 4K |
+Caveat: sample counts are small (Performance noise ~ +-5). Next: more samples, 8K/16K, xKV rank/latent-bit sweep (e.g. 6-bit), SnapKV+xKV hybrid.
