@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import torch
 
-from . import evict, kvcodec
+from . import entropy, evict, kvcodec
 
 
 def make_compressor(cfg: dict):
@@ -15,6 +15,7 @@ def make_compressor(cfg: dict):
     kb, vb = cfg.get("k_bits", 16), cfg.get("v_bits", 16)
     G, R = cfg.get("group", 32), cfg.get("residual", 0)
     rank, key_mode = cfg.get("rank", 0), cfg.get("key_mode", "channel")
+    zl = cfg.get("zlib", 0)               # >0: lossless zlib level on packed bytes (domain E)
     exact = cfg.get("exact", False)      # True: return only the kept tokens (L < seq_len), no zero-fill
 
     class KVCompressor:
@@ -46,9 +47,11 @@ def make_compressor(cfg: dict):
                 entry["k"] = kvcodec.encode(k, "key", kb, G, R, rank, key_mode)
                 entry["v"] = kvcodec.encode(v, "value", vb, G, R, rank)
                 layers.append(entry)
-            return {"cfg": 1, "layers": layers, "H": kv[0][0].shape[1]}
+            res = {"cfg": 1, "layers": layers, "H": kv[0][0].shape[1]}
+            return entropy.wrap(res, zl) if zl else res
 
         def decompress(self, c):
+            c = entropy.unwrap(c) if zl else c
             out = []
             for e in c["layers"]:
                 k, v = kvcodec.decode(e["k"]), kvcodec.decode(e["v"])

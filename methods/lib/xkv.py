@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import torch
 
-from . import quant
+from . import entropy, quant
 
 
 def _enc_mat(x: torch.Tensor, bits: int):
@@ -39,6 +39,7 @@ def make_compressor(cfg: dict):
     rk, rv = cfg.get("rank_k", 384), cfg.get("rank_v", 576)
     lb = cfg.get("lat_bits", 16)
     niter = cfg.get("niter", 2)
+    zl = cfg.get("zlib", 0)
 
     class KVCompressor:
         config = dict(cfg)
@@ -58,9 +59,11 @@ def make_compressor(cfg: dict):
                     a, b = _factor(x, r, niter)
                     ent[name] = (_enc_mat(a, lb), _enc_mat(b, lb))
                 groups.append(ent)
-            return {"groups": groups}
+            res = {"groups": groups}
+            return entropy.wrap(res, zl) if zl else res
 
         def decompress(self, c):
+            c = entropy.unwrap(c) if zl else c
             out = []
             for e in c["groups"]:
                 n, H, T, D = e["n"], e["H"], e["T"], e["D"]

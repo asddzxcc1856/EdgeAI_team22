@@ -31,6 +31,9 @@ CONFIGS = {
     "snapkv_r25_kivi4":    dict(select="snapkv", ratio=0.25, **K(4)),
     "snapkv_r50_kivi2":    dict(select="snapkv", ratio=0.50, **K(2)),
     "snapkv_r40_kivi2":    dict(select="snapkv", ratio=0.40, **K(2)),
+    "kivi_b2_z":           K(2, zlib=3),
+    "kivi_b4_z":           K(4, zlib=3),
+    "kivi_b3_z":           K(3, zlib=3),
     "snapkv_r40_kivi2_ex": dict(select="snapkv", ratio=0.40, exact=True, **K(2)),
     "snapkv_r50_kivi2_ex": dict(select="snapkv", ratio=0.50, exact=True, **K(2)),
     "snapkv_r30_kivi2_ex": dict(select="snapkv", ratio=0.30, exact=True, **K(2)),
@@ -67,6 +70,7 @@ XKV = {   # cross-layer SVD (xKV, ICML'26 algorithm); rank_k/rank_v per layer-gr
     "xkv_g4_r256_384":      dict(group_layers=4, rank_k=256, rank_v=384),
     "xkv_g4_r192_288":      dict(group_layers=4, rank_k=192, rank_v=288),
     "xkv_g4_r384_576_q8":   dict(group_layers=4, rank_k=384, rank_v=576, lat_bits=8),
+    "xkv_g4_r384_576_q8_z": dict(group_layers=4, rank_k=384, rank_v=576, lat_bits=8, zlib=3),
     "xkv_g4_r384_576_q4":   dict(group_layers=4, rank_k=384, rank_v=576, lat_bits=4),
     "xkv_g4_r256_384_q4":   dict(group_layers=4, rank_k=256, rank_v=384, lat_bits=4),
 }

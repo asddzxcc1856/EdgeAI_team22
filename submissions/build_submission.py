@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from methods.registry import CONFIGS  # noqa: E402
+from methods.registry import CONFIGS, XKV  # noqa: E402
 
 LIB = ROOT / "methods" / "lib"
 
@@ -29,14 +29,21 @@ def _body(name, subs):
 
 
 def build(name, out_dir):
-    cfg = CONFIGS[name]
+    xk = name in XKV
+    cfg = XKV[name] if xk else CONFIGS[name]
+    head = (f'"""Auto-generated from methods/registry.py::{name}. Do not edit; rebuild with build_submission.py."""\n'
+            "import math\nimport zlib\n\nimport torch\nimport torch.nn.functional as F\n\n")
+    ent = _body("entropy", [(r"^import zlib\n", "")])
+    if xk:
+        core = [_body("quant", []), ent, _body("xkv", [(r"\bquant\.", ""), (r"\bentropy\.", "")])]
+    else:
+        core = [_body("quant", []), ent,
+                _body("kvcodec", [(r"\bQ\.", ""), (r"def encode\(", "def kv_encode("), (r"def decode\(", "def kv_decode(")]),
+                _body("evict", []),
+                _body("compressor", [(r"kvcodec\.encode", "kv_encode"), (r"kvcodec\.decode", "kv_decode"),
+                                     (r"\bevict\.", ""), (r"\bentropy\.", "")])]
     parts = [
-        f'"""Auto-generated from methods/registry.py::{name}. Do not edit; rebuild with build_submission.py."""\n'
-        "import math\n\nimport torch\nimport torch.nn.functional as F\n\n",
-        _body("quant", []),
-        _body("kvcodec", [(r"\bQ\.", ""), (r"def encode\(", "def kv_encode("), (r"def decode\(", "def kv_decode(")]),
-        _body("evict", []),
-        _body("compressor", [(r"kvcodec\.encode", "kv_encode"), (r"kvcodec\.decode", "kv_decode"), (r"\bevict\.", "")]),
+        head, *core,
         f"\n\n_Impl = make_compressor({pprint.pformat(cfg)})\n\n\n"
         "class KVCompressor:\n"
         "    query_window = 64\n\n"
