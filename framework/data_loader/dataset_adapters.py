@@ -17,7 +17,8 @@ from framework.benchmark.experiment_manager import ROOT
 
 EXT = ROOT / "datasets" / "external"
 RULER_PART_TASKS = {"qa_1", "qa_2"}          # RULER scores QA with string_match_part
-MIN_TOK, MAX_TOK = 3500, 16384               # competition context range (Qwen tokens)
+import os
+MIN_TOK, MAX_TOK = 3500, int(os.environ.get("MAX_TOK", 16384))   # competition context range (Qwen tokens)
 
 
 def _parse_answers(a):
