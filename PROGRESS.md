@@ -316,3 +316,17 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - Global water-filling across layers/heads in metric units: 77× → dev 46; 95× → 34. Metric scales are not
   comparable across heads/layers; per-head fixed budgets stay.
 - Frontier (dev / test): 64× 97.0/95.8 · 76× 95.2/94.9 · 78× 93.4/93.4.
+
+## 12-12 01:30 CST — sub8 graded: 64× @ 87 (fail). Cause: local sets are diluted by easy niah tasks
+- Local qa-split said dev 97.0 / test 95.8, but niah_* (single/multikey/multiquery/multivalue) are ~always right for
+  every method and carry ~54 of the ~84 baseline points. On the *non-niah* tasks (ruler qa_1/qa_2/cwe/fwe +
+  LongBench QA), sub8's test relative score is 29.3/33.6 = **87%** — exactly the grader's 87. (dev: 93%.)
+  The leaderboard's 30 questions evidently weigh hard tasks much more than our sets do.
+- ruler_vt scores 0 even uncompressed in our harness (answer is cut off by max_new_tokens), so it carries no signal.
+- New proxy `data/hard.jsonl` (harness/prep_hard.py): 110 unused samples of ruler qa_1, qa_2, cwe, fwe,
+  niah_multikey_3, niah_multivalue (4k/8k/16k) + LongBench hotpotqa/2wikimqa/triviaqa/passage_retrieval.
+  Calibration: v2 (grader 99.9), sub8 (87), sub6, eviction-only ceilings at 16%/10% keep.
+- Side results (dev/test, now known to be weak proxies): decode-side variance matching (VM) dev +1.8 / test −3.4
+  (dropped); coefficients at 1–3 bits are Gaussian (no gain from fitted tables) but 5–8-bit components are
+  heavy-tailed (V 6-bit: kurtosis 180, Gaussian-Lloyd MSE 20× worse than fitted) → EMP_LB option fits per-sample
+  levels for those (0.7% size, +10 s compress on a 3090); being evaluated.

@@ -31,6 +31,10 @@ KEEP_MAX = 0.5
 DENSE_THR = 1.1       # layers whose mean per-head kept fraction exceeds this use DENSE_K/DENSE_V bits per vector
 DENSE_K = 128
 DENSE_V = 128
+EMP_LB = 99           # components with >= EMP_LB bits use per-sample fitted Lloyd levels (heavy tails), stored fp16
+EMP_IT = 10
+VM_K = 0.0            # decode-side gain on quantized levels: (1/sqrt(1-D_b))**VM (1 = variance-matching, 0 = MMSE)
+VM_V = 0.0
 ALLOC_GLOBAL = False  # water-fill bits across all (layer, head) in absolute metric units (cost = vectors stored)
 GLOBAL_MAXB = 6
 LAYER_CAP = 1.0       # max kept fraction per (layer, head); excess entries of dense heads are dropped
@@ -119,6 +123,20 @@ def _zunpack(z, S, dev):
     by = torch.tensor(list(zlib.decompress(bytes(z.cpu().tolist()))), dtype=torch.uint8, device=dev)
     bits = ((by.to(torch.int32)[:, None] >> torch.arange(8, device=dev, dtype=torch.int32)) & 1).flatten()
     return bits[:N_LAYERS * N_KV * S].view(N_LAYERS, N_KV, S).bool()
+
+
+def _fit_levels(X, L, iters):
+    """X [nc, n] -> (levels [nc, L] sorted, codes [nc, n]) by per-row 1-D Lloyd from quantile init"""
+    lv = torch.quantile(X, (torch.arange(L, device=X.device, dtype=torch.float32) + 0.5) / L, dim=1).T.contiguous()
+    for _ in range(iters):
+        th = (lv[:, 1:] + lv[:, :-1]) / 2
+        idx = torch.searchsorted(th, X)
+        sm = torch.zeros_like(lv).scatter_add_(1, idx, X)
+        ct = torch.zeros_like(lv).scatter_add_(1, idx, torch.ones_like(X))
+        lv = torch.where(ct > 0, sm / ct.clamp_min(1), lv)
+        lv = lv.sort(1).values
+    th = (lv[:, 1:] + lv[:, :-1]) / 2
+    return lv, torch.searchsorted(th, X)
 
 
 def _nbytes(M, b):
@@ -251,7 +269,7 @@ class KVCompressor:
             bits = self._alloc_global(sd16.float() ** 2, keep_tc.sum(-1), b0)
         else:
             bits = self._alloc(sd16.float() ** 2, budget)
-        chunks = []
+        chunks, elv = [], []
         for li in range(N_LAYERS):
             Y = torch.matmul(getX(li) - self.mu[which][li][:, None], self.F[which][li].transpose(1, 2))
             Z = (Y - mean16[li].float()[:, None]) / sd16[li].float()[:, None]
@@ -260,13 +278,28 @@ class KVCompressor:
                 cm = bits[li] == b                                        # [8, 128]
                 if not bool(cm.any()):
                     continue
+                if b >= EMP_LB:
+                    qs = []
+                    for h in range(N_KV):
+                        tk = keep_tc[li][h]
+                        if not bool(cm[h].any()) or not bool(tk.any()):
+                            continue
+                        X = Z[h][tk][:, cm[h]].T.contiguous()                    # [nc, n]
+                        lv, q = _fit_levels(X, 1 << b, EMP_IT)
+                        elv.append(lv.flatten().half())
+                        qs.append(q.T.flatten())                                  # (token, comp) order as Z[sel]
+                    chunks.append(_packbits(torch.cat(qs), b))
+                    continue
                 sel = keep_tc[li][:, :, None] & cm[:, None, :]
                 q = torch.bucketize(Z[sel], self.mid[b])
                 chunks.append(_packbits(q, b))
         data = torch.cat(chunks) if chunks else torch.zeros(0, dtype=torch.uint8, device=dev)
         if ZLIB:
             data = torch.tensor(list(zlib.compress(bytes(data.cpu().tolist()), 9)), dtype=torch.uint8)
-        return {"m": mean16 if STORE_MEAN else None, "s": sd16, "b": bits, "d": data}
+        out = {"m": mean16 if STORE_MEAN else None, "s": sd16, "b": bits, "d": data}
+        if elv:
+            out["e"] = torch.cat(elv)
+        return out
 
     def _decode_layer(self, enc, which, keep_tc, li, off):
         """-> (X [8, S, 128] fp32, new offset)"""
@@ -288,7 +321,24 @@ class KVCompressor:
             nb = _nbytes(M, b)
             q = _unpackbits(data[off:off + nb], M, b)
             off += nb
-            Z[sel] = self.lv[b][q.long()]
+            if b >= EMP_LB:
+                vals, qo = [], 0
+                for h in range(N_KV):
+                    n, nc = int(keep_tc[li][h].sum()), int(cm[h].sum())
+                    if not n or not nc:
+                        continue
+                    L = 1 << b
+                    eo = enc.setdefault("_eo", 0)
+                    lv = enc["e"][eo:eo + nc * L].float().view(nc, L)
+                    enc["_eo"] = eo + nc * L
+                    qh = q[qo:qo + n * nc].long().view(n, nc)
+                    qo += n * nc
+                    vals.append(lv.gather(1, qh.T).T.flatten())
+                Z[sel] = torch.cat(vals)
+                continue
+            vm = VM_K if which == "k" else VM_V
+            g = (1.0 / math.sqrt(1.0 - self.D[b].item())) ** vm if vm else 1.0
+            Z[sel] = self.lv[b][q.long()] * g
         mean = enc["m"][li].float() if enc["m"] is not None else torch.zeros(N_KV, HD, device=dev)
         Y = Z * enc["s"][li].float()[:, None] + mean[:, None]
         X = torch.matmul(Y, self.G[which][li].transpose(1, 2)) + self.mu[which][li][:, None]
@@ -373,6 +423,8 @@ class KVCompressor:
             mt[..., :nraw] = False
             mts.append(mt)
         offs = [[0, 0] for _ in masks]
+        for e in list(c["k"]) + list(c["v"]):
+            e.pop("_eo", None)
         cos, sin = _rope_cs(torch.arange(S, device=dev), self.inv_freq)
         cnt = keep.sum(-1)                                                   # [36, 8]
         out = []
