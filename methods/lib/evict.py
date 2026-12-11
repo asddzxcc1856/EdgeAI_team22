@@ -101,3 +101,46 @@ def think_channels(q, k, prune: float):
     kn = k.float().norm(dim=2)[0]                                   # [Hkv, D]
     keep = max(1, int(round(D * (1 - prune))))
     return (qn * kn).topk(keep, dim=-1).indices.sort(dim=-1).values
+
+
+def chunkkv_indices(q, k, keep: int, chunk: int = 10, pool: int = 1, sink: int = 4):
+    """ChunkKV-style (Liu et al., NeurIPS 2025; re-implemented from the description, no PDF/official code reviewed):
+    token scores = SnapKV window attention; a chunk's score = mean token score; whole chunks are kept (semantic units),
+    window and sink always kept. -> idx [Hkv, keep] sorted (same count per head)."""
+    Hkv, T = k.shape[1], k.shape[2]
+    Hq, Tq = q.shape[1], q.shape[2]
+    keep = min(keep, T)
+    Tq = min(Tq, T, keep)
+    g = Hq // Hkv
+    qq = q[:, :, -Tq:].float()
+    logits = qq @ k.float().repeat_interleave(g, dim=1).transpose(-1, -2) / math.sqrt(qq.shape[-1])
+    pos_q = torch.arange(T - Tq, T, device=q.device).view(Tq, 1)
+    mask = torch.arange(T, device=q.device).view(1, T) > pos_q
+    p = torch.softmax(logits.masked_fill(mask, float("-inf")), dim=-1)
+    score = p.sum(dim=2).view(1, Hkv, g, T).sum(dim=2)[0]                    # [Hkv, T]
+    nb = T // chunk
+    cs = score[:, :nb * chunk].reshape(Hkv, nb, chunk).mean(-1)               # chunk scores
+    tok = cs.repeat_interleave(chunk, dim=1)
+    full = torch.cat([tok, score[:, nb * chunk:]], dim=1)
+    full[:, T - Tq:] = float("inf")
+    full[:, :min(sink, T)] = float("inf")
+    return full.topk(keep, dim=-1).indices.sort(dim=-1).values
+
+
+def duo_like_heads(q, k, window: int = 64, sink: int = 4, thresh: float = 0.5):
+    """DuoAttention/RazorAttention-style head classification WITHOUT offline profiling (adapted): a KV head is 'streaming'
+    when >= thresh of the window queries' attention mass falls on sink + recent tokens; else 'retrieval'.
+    -> bool [Hkv] (True = streaming)."""
+    Hkv, T = k.shape[1], k.shape[2]
+    Hq, Tq = q.shape[1], q.shape[2]
+    g = Hq // Hkv
+    qq = q.float()
+    logits = qq @ k.float().repeat_interleave(g, dim=1).transpose(-1, -2) / math.sqrt(qq.shape[-1])
+    pos_q = torch.arange(T - Tq, T, device=q.device).view(Tq, 1)
+    mask = torch.arange(T, device=q.device).view(1, T) > pos_q
+    p = torch.softmax(logits.masked_fill(mask, float("-inf")), dim=-1)           # [1,Hq,Tq,T]
+    loc = torch.zeros(T, dtype=torch.bool, device=q.device)
+    loc[:sink] = True
+    loc[max(0, T - window - Tq):] = True
+    mass = (p[0] * loc.view(1, 1, T)).sum(-1).mean(-1)                           # [Hq]
+    return mass.view(Hkv, g).mean(-1) >= thresh

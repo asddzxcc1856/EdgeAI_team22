@@ -16,6 +16,7 @@ def make_compressor(cfg: dict):
     G, R = cfg.get("group", 32), cfg.get("residual", 0)
     rank, key_mode = cfg.get("rank", 0), cfg.get("key_mode", "channel")
     zl = cfg.get("zlib", 0)               # >0: lossless zlib level on packed bytes (domain E)
+    mixk = cfg.get("mixk")                # (frac_hi, hi_bits, lo_bits): query-aware key-channel mixed precision (MixKVQ-style)
     think = cfg.get("think", 0.0)         # fraction of K channels pruned (ThinK)
     exact = cfg.get("exact", False)      # True: return only the kept tokens (L < seq_len), no zero-fill
 
@@ -41,6 +42,27 @@ def make_compressor(cfg: dict):
                         idx, cnt = evict.adakv_indices(queries[l], k, keep)
                         entry["cnt"] = cnt.to(torch.int32)
                         entry["idx"] = idx.to(torch.int16)
+                    elif sel == "chunkkv":
+                        idx = evict.chunkkv_indices(queries[l], k, keep).to(k.device)
+                        entry["idx"] = idx.to(torch.int16)
+                    elif sel == "duo":
+                        stream = evict.duo_like_heads(queries[l], k)
+                        Tq_ = min(queries[l].shape[2], T)
+                        n_loc = min(T, 4 + 124)                       # sink + recent for streaming heads
+                        idx = torch.zeros(k.shape[1], T, dtype=torch.long, device=k.device)
+                        cnt = torch.full((k.shape[1],), T, device=k.device, dtype=torch.long)
+                        ar = torch.arange(T, device=k.device)
+                        for h in range(k.shape[1]):
+                            if bool(stream[h]):
+                                sel_i = torch.cat([ar[:4], ar[T - (n_loc - 4):]])
+                                idx[h, :n_loc] = sel_i
+                                cnt[h] = n_loc
+                            else:
+                                idx[h] = ar
+                        Lm = int(cnt.max())
+                        idx = idx[:, :Lm]
+                        entry["cnt"] = cnt.to(torch.int32)
+                        entry["idx"] = idx.to(torch.int16)
                     elif sel == "streaming":
                         base = evict.streaming_indices(T, keep)
                         idx = base.unsqueeze(0).expand(k.shape[1], -1).to(k.device)
@@ -49,13 +71,31 @@ def make_compressor(cfg: dict):
                         idx = evict.snapkv_indices(queries[l], k, keep).to(k.device)
                         entry["idx"] = idx.to(torch.int16)
                     k, v = evict.gather(k, idx), evict.gather(v, idx)
-                    if sel == "adakv":     # zero the padding rows (masked out at decompress)
+                    if sel in ("adakv", "duo"):     # zero the padding rows (masked out at decompress)
                         padm = (torch.arange(idx.shape[1], device=k.device)[None, :] < cnt[:, None]).view(1, -1, idx.shape[1], 1)
                         k, v = k * padm, v * padm
                 if think:
                     ci = evict.think_channels(queries[l], k, think).to(k.device)
                     entry["ci"] = ci.to(torch.uint8)
                     k = torch.gather(k, 3, ci.view(1, *ci.shape)[:, :, None, :].expand(1, -1, k.shape[2], -1))
+                if mixk:
+                    fh, hb, lb = mixk
+                    order = evict.think_channels(queries[l], k, 0.0)           # all channels, we need the ranking
+                    D_ = k.shape[3]
+                    qn = queries[l].float().norm(dim=2).view(1, k.shape[1], -1, D_).sum(2)[0]
+                    sc = qn * k.float().norm(dim=2)[0]
+                    nh = max(1, int(round(D_ * fh)))
+                    hi_i = sc.topk(nh, dim=-1).indices.sort(dim=-1).values
+                    msk = torch.ones(k.shape[1], D_, dtype=torch.bool, device=k.device)
+                    msk.scatter_(1, hi_i, False)
+                    lo_i = msk.nonzero()[:, 1].view(k.shape[1], D_ - nh)
+                    ex = lambda ii: ii.view(1, *ii.shape)[:, :, None, :].expand(1, -1, k.shape[2], -1)
+                    entry["hi"], entry["lo"] = hi_i.to(torch.uint8), lo_i.to(torch.uint8)
+                    entry["kh"] = kvcodec.encode(torch.gather(k, 3, ex(hi_i)), "key", hb, G, R, rank, key_mode)
+                    entry["kl"] = kvcodec.encode(torch.gather(k, 3, ex(lo_i)), "key", lb, G, R, rank, key_mode)
+                    entry["v"] = kvcodec.encode(v, "value", vb, G, R, rank)
+                    layers.append(entry)
+                    continue
                 entry["k"] = kvcodec.encode(k, "key", kb, G, R, rank, key_mode)
                 entry["v"] = kvcodec.encode(v, "value", vb, G, R, rank)
                 layers.append(entry)
@@ -66,13 +106,21 @@ def make_compressor(cfg: dict):
             c = entropy.unwrap(c) if zl else c
             out = []
             for e in c["layers"]:
+                if "hi" in e:
+                    kh, kl, v = kvcodec.decode(e["kh"]), kvcodec.decode(e["kl"]), kvcodec.decode(e["v"])
+                    k = kh.new_zeros(kh.shape[0], kh.shape[1], kh.shape[2], 128)
+                    ex = lambda ii: ii.long().view(1, *ii.shape)[:, :, None, :].expand(1, -1, kh.shape[2], -1)
+                    k.scatter_(3, ex(e["hi"]), kh)
+                    k.scatter_(3, ex(e["lo"]), kl)
+                    out.append((k, v))
+                    continue
                 k, v = kvcodec.decode(e["k"]), kvcodec.decode(e["v"])
                 if "ci" in e:
                     full = k.new_zeros(k.shape[0], k.shape[1], k.shape[2], 128)
                     full.scatter_(3, e["ci"].long().view(1, *e["ci"].shape)[:, :, None, :].expand(1, -1, k.shape[2], -1), k)
                     k = full
                 T = e["T"]
-                if sel == "adakv":
+                if sel in ("adakv", "duo"):
                     cnt = e["cnt"].long()
                     m = (torch.arange(k.shape[2], device=k.device)[None, :] < cnt[:, None]).unsqueeze(0)
                     out.append((k, v, m))
