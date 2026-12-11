@@ -15,16 +15,15 @@ from transformers.models.qwen3.modeling_qwen3 import apply_rotary_pos_emb
 
 # ---- config ----
 KEEP = 0.2            # fraction of (layer, kv-head, token) entries kept, besides forced tokens
-SELECT = "layer"      # "layer": same tokens for all heads of a layer (no mask) | "head": per head (bool mask)
+SELECT = "head"       # "layer": same tokens for all heads of a layer (no mask) | "head": per head (bool mask)
 ALLOC = "global"      # "global": one score threshold over all layers | "per_layer": KEEP in every layer
 K_BITS = 4
 V_BITS = 4
-COMP = True           # per-(layer, head) compensation token for the dropped entries
+COMP = False          # per-(layer, head) compensation token for the dropped entries
 N_SINK = 4
 KEEP_LAST = 16
 CHUNK = 2048          # tokens per attention/MLP chunk in the scoring pass
-QSTRIDE = 4           # every QSTRIDE-th reconstruction query contributes to the importance scores
-SCORE_SUB = 128       # scoring queries per softmax block
+SCORE_SUB = 256       # queries per attention block in the scoring pass
 N_QCOMP = 512         # reconstruction queries used to fit the compensation token
 REPEAT_TEXT = "\n\nRepeat the previous context exactly."
 SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
@@ -226,26 +225,26 @@ class KVCompressor:
                 inq = (qpick >= c0) & (qpick < c1)
                 if inq.any():
                     Qcl[inq] = q[0][:, qpick[inq] - c0].transpose(0, 1).float()
-                Ka = torch.cat([Kc, Kn[:, :, :c1]], 2)
-                Va = torch.cat([Vc, Vn[:, :, :c1]], 2)
-                mask = torch.ones(c, S + c1, dtype=torch.bool, device=dev)
-                mask[:, S:] = torch.arange(c1, device=dev)[None, :] <= torch.arange(c0, c1, device=dev)[:, None]
-                o = torch.nn.functional.scaled_dot_product_attention(
-                    q, Ka.repeat_interleave(GRP, 1), Va.repeat_interleave(GRP, 1), attn_mask=mask[None, None],
-                    scale=att.scaling)
-                outs.append(att.o_proj(o.transpose(1, 2).reshape(1, c, N_Q * HD)))
-                # importance scores from every QSTRIDE-th query
-                for s0 in range(0, c, SCORE_SUB * QSTRIDE):
-                    sl = slice(s0, min(c, s0 + SCORE_SUB * QSTRIDE), QSTRIDE)
-                    qs = q[0][:, sl]                                          # [32, ns, 128]
-                    ns = qs.shape[1]
-                    lg = torch.matmul(qs.reshape(N_KV, GRP * ns, HD), Ka[0].transpose(1, 2)) * att.scaling
-                    mk = mask[sl]                                             # [ns, S+c1]
-                    lg = lg.view(N_KV, GRP, ns, -1).masked_fill(~mk, float("-inf"))
-                    pr = torch.softmax(lg.float(), -1)[..., :S]
-                    torch.maximum(smax[li], pr.amax((1, 2)), out=smax[li])
-                    del lg, pr
-                del Ka, Va, mask
+                # attention over [context cache | reconstruction tokens so far], in query blocks; the same bf16
+                # probabilities give the layer output and the importance scores (every query counts)
+                Ka = torch.cat([Kc[0], Kn[0, :, :c1]], 1)                     # [8, S + c1, 128]
+                Va = torch.cat([Vc[0], Vn[0, :, :c1]], 1)
+                for s0 in range(0, c, SCORE_SUB):
+                    s1 = min(c, s0 + SCORE_SUB)
+                    ns = s1 - s0
+                    qs = q[0][:, s0:s1].reshape(N_KV, GRP * ns, HD)
+                    hi = c0 + s1                                              # keys of new tokens visible: < hi
+                    lg = torch.matmul(qs, Ka[:, :S + hi].transpose(1, 2))
+                    lg.mul_(att.scaling)
+                    causal = torch.arange(hi, device=dev)[None, :] > torch.arange(c0 + s0, c0 + s1, device=dev)[:, None]
+                    lg[:, :, S:].masked_fill_(causal.repeat(GRP, 1)[None], float("-inf"))
+                    pr = torch.softmax(lg, -1)
+                    del lg
+                    torch.maximum(smax[li], pr[:, :, :S].amax(1).float(), out=smax[li])
+                    o = torch.matmul(pr, Va[:, :S + hi])
+                    del pr
+                    outs.append(att.o_proj(o.view(N_KV, GRP, ns, HD).permute(2, 0, 1, 3).reshape(1, ns, N_Q * HD)))
+                del Ka, Va
             Qc.append(Qcl)
             H = H + torch.cat(outs, 1)
             del outs, Kn, Vn

@@ -177,3 +177,17 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
   (teacher-forced) on top of the full cache; importance = max attention any reconstruction query puts on a cached token;
   keep the top entries (global threshold over layers), quantize (Hadamard + 4-bit), + per-head compensation token.
   Layer-major scoring pass with SDPA: ~7 s compress on a 16k context (PRO 6000).
+
+### 12-11 12:30 — recon ablations (`--qa-split`, first 40 test samples unless noted)
+| variant | ratio | perf | note |
+|---|---|---|---|
+| 20%, same tokens for all heads of a layer, comp | 18.7× | 22 (n=22) | layer-uniform selection is bad |
+| 20%, per head, comp, scores from every 4th query | 18.6× | 60 (n=106) | |
+| 20%, per head, **no comp** | 18.7× | 94 | compensation token hurts query-agnostic |
+| 20%, per head, equal budget per layer | 18.7× | 26 | global budget across layers is essential |
+| **20%, per head, no comp, all queries scored** | 18.7× | **104** | fast bf16 scoring pass (one softmax for output + scores) |
+| 10%, 4-bit | 37× | 98.5 (n=26) | |
+| 7%, 4-bit / 3-bit | 53× / 69× | 79 / 80 | 3-bit ≈ free |
+| 5%, 4-bit | 73× | 47 | |
+- Scoring pass ~10 s for a 16k context on a 3090 (total per sample ≤ 20 s on a 3090).
+- Needles are attended mainly by the single query that copies the next token, so every reconstruction query must count.
