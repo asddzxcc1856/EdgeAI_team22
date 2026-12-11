@@ -142,3 +142,4 @@ At 4K the bf16 tail (4 sink + 128 recent) was ~30 % of the compressed bytes. Loc
 a1.5_w128 (=v2) 10.24/101.9 | a1.5_w32 13.29/98.7 | a1.0_w32 18.92/98.7 (8K 21.68/100) | a0.75_w32 23.97/99.4 (8K 28.05/100) | a0.75_w16 26.41/100.3 (8K 29.59/100) |
 a0.5_w64 25.98/98.1 | a0.5_w32 32.58/98.1 (8K 39.92/97.5) | a1.5_w0_s0 15.04/88.6 (fails: question tokens at the end need the recent window).
 Lowering the PCA rank is largely redundant with the DP allocation (trailing groups already get 0 bits). Not yet done: layer-specific rank, re-running the DP below 0.5 bit, quantising the tail instead of keeping it bf16.
+Local RULER 16K (10 q, GPU offload): kvtc_a0.75_w32 30.72 / 100.0, kvtc_a0.5_w32 44.75 / 100.0.
