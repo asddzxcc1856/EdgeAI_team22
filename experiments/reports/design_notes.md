@@ -105,3 +105,50 @@ keep top-k per KV head  ∪  window  ∪  sink
 4. **介面慣例固定**：KV 涵蓋 `ids[:-1]`，最後一個 prompt token 於生成時輸入。
 5. **題目種類有限**：目前只有 passkey / key-value 檢索（共 11 題），能分辨「是否丟了關鍵 token」，
    但不能代表摘要、推理、指令遵循等；結論要保守解讀。
+
+---
+
+## 7. KVTC（變換編碼）— `kvtc_a{0.75..3.0}`（依論文重寫，非官方碼）
+**管線**：de-RoPE → 去相關（PCA）→ 動態規劃配 bit → 分組量化 → zlib。
+
+1. **De-RoPE**：RoPE 讓 K 的低秩結構被位置扭曲。對位置 $p$ 的 K，$K^{raw}_p = R(-p\theta)K_p$，其中 $R$ 為 rotate-half 旋轉
+   （$[x_1,x_2]\mapsto[x_1\cos+x_2\sin,\ x_2\cos-x_1\sin]$，$\theta_i = 10^{6\,(-2i/128)}$）。這個旋轉只依賴位置與常數 $\theta$，所以 compress 反轉、decompress 再套回，**不需要模型權重**。
+2. **PCA（校正期，一次）**：對每層、K/V 各自，把 8 個 KV head 串成 $p=1024$ 維，取 $n=6\times10^4$ 個樣本位置（排除前 4 個 sink、後 128 個 recent）。
+   $\mu=\text{mean}(X)$，$\Sigma=\frac1n (X-\mu)^\top(X-\mu)=V\Lambda V^\top$，只存前 $r=512$ 個特徵向量（fp16）。保留能量 K≈0.97–0.99，V≈0.87+。
+   檔案大小：$72\ \text{matrices}\times 1024\times512\times2\,\text{B}=72\ \text{MiB}$（< 100 MiB）。
+3. **去相關與還原**：$D=(X-\mu)V$，$\hat X = DV^\top+\mu$。因為 $V$ 正交，重建誤差 $\|X-\hat X\|_F=\|D-\hat D\|_F$（在 $D$ 域最佳化即可）。
+4. **動態規劃配 bit**：把 $D$ 的 512 個座標切成 32 組（每組 16 個）。每組選位元數 $b_g\in\{0,1,2,4,8\}$，
+   $\min \sum_g E_g(b_g)\ \ \text{s.t.}\ \sum_g b_g \le B$，$E_g(b)$ 為該組在校正資料上以 min-max 量化的總平方誤差（$b=0$ 時即該組能量）。
+   以 $(g,\ \text{已用預算})$ 為狀態做背包 DP，$O(G\cdot B\cdot|\{b\}|)$。預算以「相對原座標數 1024 的平均 bit」表示：$a=B\cdot16/1024$；理論壓縮上限 $16/a$。
+   結果：前幾個主成分 4–8 bit，後段 0 bit（自然截斷維度）。
+5. **量化**：每 (層, 組) 用該 prompt 的 min/max：$\text{scale}=(\max-\min)/(2^b-1)$，shift=min，兩者 fp16；碼打包後再 `zlib`（DEFLATE，level 3）。
+6. **保留 bf16 的 token**：前 4（sink）與後 128（recent），因為它們對注意力影響大且最難壓。
+7. **為何有效**：K/V 的主成分能量集中，等於在量化前先把「冗餘維度」丟掉（維度軸），並讓剩餘座標的方差分佈可預測，bit 數按方差配置（位元軸）；兩軸正交，疊加後比單純 KIVI 的 2-bit（只有位元軸）高約 2.5×。
+**與論文差異（已寫在 `methods/kvtc/kvtc.py` 檔頭）**：PCA 每層獨立而非跨層串接；DP 組大小固定 16；scale/shift 每 prompt 計算；DEFLATE 用 zlib 而非 nvCOMP。
+**風險**：`assets.pt` 與校正資料分佈相關（我們用 RULER+LongBench，另一組種子）；隱藏資料差異大時 Performance 可能下降。
+
+## 8. 熵編碼（領域 E）— `*_z`
+對任何壓縮物件，把大型 uint8 張量（打包後的量化碼）以 zlib 無損壓縮；解壓位元一致。
+實測（真實 Qwen3-8B KV，2-bit 組量化）：零階熵 ≈ 1.75 bit/符號（的 2）→ 理論 −12%；zlib 在打包位元組上 K 約 0.85–0.89、V 約 0.63–0.75（V 有碼間相關，超過零階熵）。
+`kivi_b2` CR 4.88 → `kivi_b2_z` 5.44（+11%）。成本：壓縮時間 ≈ 4.5 s（4K）、約 18 s（16K 估計），在 60 s 以內。
+**教訓**：`torch.save` 會把 view 的整個 storage 一起序列化 → 殘差/尾端必須 `.clone()`（OScaR adapter 曾因此膨脹 4×）。
+
+## 9. OScaR（旋轉 + 範數分解）— `official_oscar_*`
+K：head 維 Hadamard $H_{128}$（自反，$H=H^{-1}$）→ 區塊內 token 維 Hadamard（128 token）→ 逐 token 範數分解 $\tilde k = k/\|k\|_2$（跨 head 與維度，存 fp16 範數）→ 每 channel 以 32 token 為組 min-max 量化。
+V：head 維 Hadamard → 每 token 以 32 維為組量化。tail（不足 128 的 token）保 bf16。
+動機：Hadamard 把離群 channel 的能量攤平；token 維旋轉讓各 token 的 L2 範數一致；範數分解把 token 間的幅度差異移出量化範圍（解決 per-channel 量化的 token-norm 不均）。
+實作：官方變換原樣匯入，打包自己做（官方只有 fake-quant）。本機 4K：k2v2+zlib CR 5.5–5.6，Performance 在 88–102 間（樣本少、雜訊大），**未穩定勝過 KIVI**。
+
+## 10. xKV / STAR-KV 風格（跨層低秩）— `xkv_*`、`starkv_*`
+把 $G=4$ 層的 K（或 V）沿 head 串接成 $X\in\mathbb R^{T\times 4\cdot1024}$，截斷 SVD $X\approx (U\sqrt\Sigma)(\sqrt\Sigma V^\top)$，只存兩個薄矩陣（可再量化 8-bit + zlib）。
+位元組：$(T+4096)\,r\cdot(\text{lat\_bits}/8)$；$r_K=384,r_V=576$ 時 fp16 約 4.2×，加 8-bit 約 8.4×。STAR-KV 的「自適應 rank」以能量門檻 $\tau$ 取最小 $r$ 使 $\sum_{i\le r}\sigma_i^2/\sum\sigma_i^2\ge\tau$ 近似（論文用可學習 soft threshold）。
+本機 4K（25 題）：`xkv_g4_r384_576_q8_z` CR 9.70 / Perf 98.1，**低於 KVTC**（同 CR 下 KVTC Perf 較高）。
+
+## 11. TurboQuant / PolarQuant 風格 — `turbo_*`、`polar_*`
+TurboQuant-MSE：$u=x/\|x\|$，$y=\Pi u$（隨機 Hadamard×符號），各座標近似 $\mathcal N(0,1/d)$，以 Lloyd-Max 碼表量化（$b$ bit），存 fp16 範數；解碼 $\hat x=\|x\|\Pi^\top \hat y$。無 QJL 殘差階段。
+本機 4K：k4v4 CR 3.7/Perf 100.6、k3v3 CR 4.8/98.4、**k2v2 CR 6.8/Perf 65.2（崩壞）**；PolarQuant 風格（RoPE 配對的極座標）k3/3 CR 3.9/Perf 45（失敗）。與 OScaR 論文在 Qwen3-8B 上第三方 TurboQuant 表現不佳的報告一致。
+
+## 12. Ada-KV（head 自適應預算 + 真正 eviction）— `adakv_*`
+SnapKV 視窗分數經 head 內排序後，在所有 head 的前 $H_{kv}\cdot B$ 個分數中全域取 top，決定每個 head 的保留數 $n_h$，再與均勻下限混合：
+$\text{cap}_h=\text{round}\big(n_h(1-\alpha)+\alpha B\big)$，$\alpha=0.2$。輸出各 head 不同長度，補齊到最大值並附 `mask [1,8,L]`（比賽介面支援）。
+**教訓**：丟 token 類方法在排行榜上崩壞（`snapkv_r40_kivi2`：CR 12.0 / Perf 22.67），而本機 RULER/LongBench 完全看不出 → 本機測資偏寬鬆；之後的方法一律優先走「不丟 token」路線。
