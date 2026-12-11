@@ -22,7 +22,7 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
 
 ## Cluster notes
 - Use login02 (fast NFS). Compute: cp14 (4090, fast NFS), cp18 (RTX PRO 6000 Blackwell = same arch as 5090, + 3090s; slow NFS),
-  cp16 (2×4090, model staged to `/var/tmp/mctsai/EdgeAI_teman22/models`).
+  cp16 (2×3090, model staged to `/var/tmp/mctsai/EdgeAI_teman22/models`).
 - Model load over NFS takes 10–25 min, so experiments run through long-lived workers (`harness/worker.py`)
   that load once and execute jobs from `queue/*.job`.
 

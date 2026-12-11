@@ -12,7 +12,7 @@ import sys
 import pandas as pd
 from transformers import AutoTokenizer
 
-ROOT = "/mnt/bapve/thome/mctsai/EdgeAI_teman22"
+ROOT = "/mnt/bapve/thome/mctsai/edge_ai/hackathon/EdgeAI_team22"
 tok = AutoTokenizer.from_pretrained(f"{ROOT}/models/Qwen3-8B")
 
 
