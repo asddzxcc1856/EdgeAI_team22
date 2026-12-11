@@ -206,3 +206,10 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
 - 3-bit costs nothing vs 4-bit; per-head selection needs the bool mask (both mask-free variants lose).
 - Per-sample noise between neighbouring configs is ±5 perf; losses concentrate on CWE, QA and a few multikey needles.
 - Packaged `submissions/sub5_recon_keep12_3bit/compress.py` (14.7 KB). Leader at this time: 34.7× @ 96.0.
+
+## 12:50 CST — full-set validation of recon (question fed after compression)
+- f12b3 (keep 12%, 3-bit): test 106 → 40.3× / 95.6 ; **dev 108 → 40.4× / 91.9** (relative to uncompressed). Too thin a margin → do NOT upload sub5 as-is.
+- f14b3 (keep 14%, 3-bit): test 106 → 34.7× / 100.0. Dev run queued (32_f14b3_dev).
+- a1b3 39.8×/93.6, a3b3 76.7×/74.0 (abs-threshold variants, test).
+- Dev losses for f12b3 vs baseline: passage_retrieval, fwe, niah multiquery/multivalue, ruler qa_1/qa_2.
+- quant-only full33/34/43 jobs failed (KEEP=1.0 path crash) — low priority.
