@@ -26,6 +26,9 @@ V_BUDGET = 192        # bits per kept V vector
 LEN_ALPHA = 0.0       # budgets scale by (LEN_REF / S) ** LEN_ALPHA (short contexts are cheap in the pooled ratio)
 LEN_REF = 16000
 B_MAX = 384
+KEEP_ALPHA = 0.0      # keep fractions scale by (LEN_REF / S) ** KEEP_ALPHA, capped at KEEP_MAX in total
+KEEP_MAX = 0.5
+ZLIB = False          # zlib the packed code bytes (lossless)
 TIERS = None          # e.g. [(0.05, 256, 256), (0.10, 96, 96)]: (fraction of entries, K bits, V bits), most important
                       # first; None = [(KEEP, K_BUDGET, V_BUDGET)]
 MAXB = 8
@@ -235,6 +238,8 @@ class KVCompressor:
                 q = torch.bucketize(Z[sel], self.mid[b])
                 chunks.append(_packbits(q, b))
         data = torch.cat(chunks) if chunks else torch.zeros(0, dtype=torch.uint8, device=dev)
+        if ZLIB:
+            data = torch.tensor(list(zlib.compress(bytes(data.cpu().tolist()), 9)), dtype=torch.uint8)
         return {"m": mean16 if STORE_MEAN else None, "s": sd16, "b": bits, "d": data}
 
     def _decode_layer(self, enc, which, keep_tc, li, off):
@@ -243,6 +248,10 @@ class KVCompressor:
         S = keep_tc.shape[-1]
         bits = enc["b"]
         data = enc["d"]
+        if data.device.type == "cpu":        # zlib-compressed (decoded once per tier, cached on the dict)
+            if "_raw" not in enc:
+                enc["_raw"] = torch.tensor(list(zlib.decompress(bytes(data.tolist()))), dtype=torch.uint8, device=dev)
+            data = enc["_raw"]
         Z = torch.zeros(N_KV, S, HD, device=dev)
         for b in range(1, MAXB + 1):
             cm = bits[li] == b
@@ -281,6 +290,9 @@ class KVCompressor:
         tiers = TIERS or [(KEEP, K_BUDGET, V_BUDGET)]
         sc = (LEN_REF / S) ** LEN_ALPHA if LEN_ALPHA else 1.0
         tiers = [(f, min(B_MAX, int(round(kb * sc))), min(B_MAX, int(round(vb * sc)))) for f, kb, vb in tiers]
+        if KEEP_ALPHA:
+            fs = min((LEN_REF / S) ** KEEP_ALPHA, KEEP_MAX / sum(t[0] for t in tiers))
+            tiers = [(f * max(fs, 1.0), kb, vb) for f, kb, vb in tiers]
         flat = s.flatten()
         ktot = min(flat.numel(), int(round(sum(t[0] for t in tiers) * nfree)) + nforced)
         top = flat.topk(max(1, ktot)).values

@@ -260,3 +260,21 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
   tc b192 len-adaptive 63.9×/95.0 · tc b192 78.2×/93.4. Full test: tc b192 78.1×/93.4.
 - With 13% eviction, dev perf saturates at ~95–96 regardless of bits → eviction is the limit now (cwe, ruler qa).
 - sub7_tc_keep13_2bit packaged (compress.py + 36 MiB assets.pt): would be #1 at ~59× if it passes; marginal.
+
+## 18:40 CST — teammate KVTC review, keep/bit trade-off, full-set results
+- Teammates' harness prefills the full prompt incl. the question (kv_loader.build_input_ids) → valid for
+  no-eviction KVTC, not for eviction (explains SnapKV local≈95 vs grader 23). Keep our --qa-split harness as the
+  leaderboard proxy (it gives v2 dev 102.9 / test 101.1 vs grader 99.91, and reproduces the eviction collapses).
+- Their ideas vs tc: RoPE inversion/PCA/bit allocation/per-prompt scales already in tc. zlib on our packed codes:
+  lossless, 3–9% smaller (≈5%), +3 s compress +2 s decompress → not merged (kept as ZLIB option, off).
+  Per-layer 1024-d PCA needs the same tokens across heads (conflicts with per-head eviction); bf16 recent 128
+  tokens would cost ~19 MB per 16k sample (about half our whole budget) → not used. Tracks stay separate.
+| variant | ratio | dev | test (full) |
+|---|---|---|---|
+| recon f13b3 (sub6) | 37.3× | 95.7 | 99.9 |
+| tc keep13 b256 (sub7) | 59.1× | 95.5 | 92.7 ✗ |
+| tc keep16 b192 | 64.1× | 97.0 | 95.8 |
+| tc keep13 b224 len-adaptive bits | 59.2× | 95.0 | 89.4 |
+| tc keep13 b192 | 78.1× | 93.4 | 93.4 |
+- Remaining tc losses: ruler cwe (4k contexts) and ruler/LongBench QA. Testing a keep fraction that grows for
+  short contexts (cheap in the pooled ratio).
