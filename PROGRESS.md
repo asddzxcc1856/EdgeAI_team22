@@ -330,3 +330,21 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   (dropped); coefficients at 1–3 bits are Gaussian (no gain from fitted tables) but 5–8-bit components are
   heavy-tailed (V 6-bit: kurtosis 180, Gaussian-Lloyd MSE 20× worse than fitted) → EMP_LB option fits per-sample
   levels for those (0.7% size, +10 s compress on a 3090); being evaluated.
+
+## 12-12 04:30 CST — hard proxy calibrated; eviction is the whole loss; new subgoals 100 / 125 / 150×
+- data/hard.jsonl (110 samples), relative perf (grader in brackets):
+  | method | ratio | hard | grader |
+  |---|---|---|---|
+  | teammate v2 (no eviction) | 12.5× | 94.8 | 99.9 |
+  | sub6 recon 13% 3-bit | 37× | 82.5 | – |
+  | sub8 tc 16% 1.5-bit | 64× | 78.1 | 87 |
+  Hard reads 5–9 below the grader → need ≈ 91–92 on hard to pass. Losses: ruler qa_1/qa_2, hotpotqa, passage
+  retrieval, cwe.
+- tc 16% with 4-bit coding ≈ sub8 → quantization costs ~nothing at 16%; eviction is the entire loss.
+  Keep sweep (4-bit, partial): 16% 79 · 20% 85 · 25% 93 · 35% 100.
+- LS value refit (attention matching): ridge 1e-2 ≈ sub8, 1e-3 / 1e-1 worse → dropped.
+- Subagent reports: docs/strategies_research.md (literature; KVzip ≈ lossless only at ~25% on Qwen3-8B RULER),
+  docs/vq_prototype.md (learned VQ saves only 6% K / 14% V at 1 bit/dim; entropy-coded scalar 12–19%; ideal ≤ 30%).
+- Plan: 100× with 25–35% tokens needs ~0.5–0.65 bit/dim; per-head K collapses below ~1.25, cross-head coding is worth
+  ~0.6 bit/dim but needs layer-shared token sets → testing LAYER_SHARED selection at 25/35% (4-bit), and the bit cliff
+  at 30% per-head. Agents: (1) better query-agnostic selection (methods/sel), (2) GPU entropy coder (methods/tce).

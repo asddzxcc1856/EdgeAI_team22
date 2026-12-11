@@ -25,6 +25,7 @@ LEN_REF = 16000
 B_MAX = 3072
 KEEP_ALPHA = 0.0      # keep fractions scale by (LEN_REF / S) ** KEEP_ALPHA, capped at KEEP_MAX in total
 KEEP_MAX = 0.5
+LAYER_SHARED = False  # token selection shared by all kv-heads of a layer (score = max over heads)
 VNORM = 0.0           # importance *= ||v||^VNORM (value-norm aware selection)
 ZLIB = False          # zlib the packed code bytes (lossless)
 MAXB = 8
@@ -286,6 +287,8 @@ class KVCompressor:
         forced[:N_SINK] = True
         forced[max(0, S - KEEP_LAST):] = True
         s = smax.masked_fill(forced, float("inf"))
+        if LAYER_SHARED:                                                     # all heads of a layer keep the same tokens
+            s = s.amax(1, keepdim=True).expand_as(s).contiguous()
         nfree = N_LAYERS * N_KV * max(0, S - int(forced.sum()))
         nforced = int(forced.sum()) * N_LAYERS * N_KV
         keep_frac = KEEP

@@ -14,3 +14,4 @@ methods/upstream/*/
 *.pt
 !methods/**/assets.pt
 rules_readme.raw
+scratch_vq/

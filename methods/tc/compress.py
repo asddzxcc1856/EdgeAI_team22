@@ -31,6 +31,10 @@ KEEP_MAX = 0.5
 DENSE_THR = 1.1       # layers whose mean per-head kept fraction exceeds this use DENSE_K/DENSE_V bits per vector
 DENSE_K = 128
 DENSE_V = 128
+REFIT_V = False       # re-solve kept V (ridge LS) so attention outputs of reconstruction queries match the full cache
+REFIT_NQ = 1024       # sampled reconstruction positions (x4 query heads per kv head)
+REFIT_RIDGE = 1e-3    # ridge weight (relative to mean diag of W^T W), shrinks toward the original V
+REFIT_MAXN = 6144     # skip heads keeping more tokens than this (dense heads)
 EMP_LB = 99           # components with >= EMP_LB bits use per-sample fitted Lloyd levels (heavy tails), stored fp16
 EMP_IT = 10
 VM_K = 0.0            # decode-side gain on quantized levels: (1/sqrt(1-D_b))**VM (1 = variance-matching, 0 = MMSE)
@@ -38,6 +42,7 @@ VM_V = 0.0
 ALLOC_GLOBAL = False  # water-fill bits across all (layer, head) in absolute metric units (cost = vectors stored)
 GLOBAL_MAXB = 6
 LAYER_CAP = 1.0       # max kept fraction per (layer, head); excess entries of dense heads are dropped
+LAYER_SHARED = False  # token selection shared by all kv-heads of a layer (score = max over heads)
 VNORM = 0.0           # importance *= ||v||^VNORM (value-norm aware selection)
 ZLIB = False          # zlib the packed code bytes (lossless)
 TIERS = None          # e.g. [(0.05, 256, 256), (0.10, 96, 96)]: (fraction of entries, K bits, V bits), most important
@@ -226,6 +231,41 @@ class KVCompressor:
                 H[:, c0:c1] = H[:, c0:c1] + layer.mlp(layer.post_attention_layernorm(H[:, c0:c1]))
         return smax, Qc
 
+    @torch.no_grad()
+    def _refit_v(self, kv, Qc, keep):
+        """In place: for each (layer, kv-head), V[kept] = argmin ||softmax(Q K_I^T) V_I - softmax(Q K^T) V||^2
+        + lam ||V_I - V_I^orig||^2 over sampled reconstruction queries Q (context keys only)."""
+        scale = HD ** -0.5
+        nfit = 0
+        for li in range(N_LAYERS):
+            Ql = Qc[li]                                                       # [n, 32, 128] fp32
+            for h in range(N_KV):
+                I = torch.nonzero(keep[li, h]).flatten()
+                nI = I.numel()
+                if nI == 0 or nI > REFIT_MAXN:
+                    continue
+                Q = Ql[:, h * GRP:(h + 1) * GRP].reshape(-1, HD)
+                K = kv[li][0][0, h].float()
+                V = kv[li][1][0, h].float()
+                lg = (Q @ K.T) * scale                                        # [nq, S]
+                O = torch.softmax(lg, -1) @ V                                 # full-cache outputs
+                W = torch.softmax(lg[:, I], -1)                               # [nq, nI]
+                del lg
+                A = W.T @ W
+                lam = REFIT_RIDGE * float(A.diagonal().mean())
+                A.diagonal().add_(lam)
+                VI = V[I]
+                rhs = W.T @ O + lam * VI
+                try:
+                    L = torch.linalg.cholesky(A)
+                    Vn = torch.cholesky_solve(rhs, L)
+                except RuntimeError:
+                    continue
+                kv[li][1][0, h, I] = Vn.to(kv[li][1].dtype)
+                nfit += 1
+                del W, A, O, rhs, Vn
+        return nfit
+
     # ------------------------------------------------------------------ coding helpers
     def _alloc(self, var, budget):
         """var [36, 8, 128] -> integer bits [36, 8, 128], sum = budget (int or per-layer list) per head (water-filling)."""
@@ -354,7 +394,14 @@ class KVCompressor:
         rep = self.tok(REPEAT_TEXT + SUFFIX, add_special_tokens=False)["input_ids"]
         torch.cuda.synchronize()
         t0 = time.time()
-        smax, _ = self._score(kv, rep + ids[start:], S)
+        global N_QCOMP
+        nq0 = N_QCOMP
+        if REFIT_V:
+            N_QCOMP = REFIT_NQ
+        try:
+            smax, Qc = self._score(kv, rep + ids[start:], S)
+        finally:
+            N_QCOMP = nq0
         torch.cuda.synchronize()
         t1 = time.time()
         if VNORM:
@@ -364,6 +411,8 @@ class KVCompressor:
         forced[:N_SINK] = True
         forced[max(0, S - KEEP_LAST):] = True
         s = smax.masked_fill(forced, float("inf"))
+        if LAYER_SHARED:                                                     # all heads of a layer keep the same tokens
+            s = s.amax(1, keepdim=True).expand_as(s).contiguous()
         nfree = N_LAYERS * N_KV * max(0, S - int(forced.sum()))
         nforced = int(forced.sum()) * N_LAYERS * N_KV
         tiers = TIERS or [(KEEP, K_BUDGET, V_BUDGET)]
@@ -376,6 +425,10 @@ class KVCompressor:
         ktot = min(flat.numel(), int(round(sum(t[0] for t in tiers) * nfree)) + nforced)
         top = flat.topk(max(1, ktot)).values
         nraw = min(N_RAW, S)
+        nfit = 0
+        if REFIT_V:
+            nfit = self._refit_v(kv, Qc, s >= top[ktot - 1])
+        del Qc
         cos, sin = _rope_cs(torch.arange(S, device=dev), self.inv_freq)
         prev = torch.zeros_like(s, dtype=torch.bool)
         cum = 0.0
@@ -405,7 +458,7 @@ class KVCompressor:
                "vr": torch.stack([kv[li][1][0, :, :nraw] for li in range(N_LAYERS)]),
                "k": ek, "v": ev}
         torch.cuda.synchronize()
-        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), t_score=round(t1 - t0, 2),
+        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), nfit=nfit, t_score=round(t1 - t0, 2),
                                t_quant=round(time.time() - t1, 2))
         return out
 
