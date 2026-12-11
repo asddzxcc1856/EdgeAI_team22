@@ -75,3 +75,25 @@ Use the **official** implementation wherever one exists (adapted to `compress(kv
 | xKV-style + 4-bit latents | 16.71 | 72.2 | too lossy |
 | xKV-style rank 256/384 (fp16 / 4-bit) | 6.33 / 24.97 | 70.7 / 42.4 | rank too low for Qwen3-8B at 4K |
 Caveat: sample counts are small (Performance noise ~ +-5). Next: more samples, 8K/16K, xKV rank/latent-bit sweep (e.g. 6-bit), SnapKV+xKV hybrid.
+
+## Implementation status of every paper in the SOTA review (2026-12-11)
+Legend: **Official** = upstream code imported unmodified (+adapter); **Adapted** = official building blocks + our packing; **Reimpl** = written from the paper (no official code found); **Not done** = reason given.
+
+| paper | status | where | note |
+|---|---|---|---|
+| KIVI | Reimpl (official repo cloned, not adapted) | methods/lib/kvcodec.py | `kivi_b{2,4,8}`; same grid as paper |
+| GEAR | Reimpl (no sparse outlier part) | methods/lib/kvcodec.py | `gear_b2_r{4,16}` |
+| SnapKV / PyramidKV | **Official** (KVCache-Factory) + own | methods/adapters/kvfactory.py | verified identical kept-token sets |
+| StreamingLLM, H2O family | Reimpl (StreamingLLM only) | methods/lib/evict.py | H2O/TOVA need full attention stats (`observe_prefill`) - not done |
+| Ada-KV | Reimpl of the official allocation (`update_kv_gqa` logic) | methods/lib/evict.py::adakv_indices | variable-length output + mask |
+| OScaR | **Adapted** (official transforms, own packing) | methods/adapters/oscar.py | |
+| KVTC | **Reimpl** (no official code) | methods/kvtc/ | best method so far |
+| xKV | Reimpl of official `fake_svd` algorithm | methods/lib/xkv.py | repo cloned (xkv) |
+| STAR-KV | Reimpl-approximation (energy-threshold rank instead of learned soft threshold) | methods/lib/xkv.py (`energy`) | |
+| TurboQuant | Reimpl (MSE variant, no QJL) | methods/lib/turbo.py | collapses at 2 bit on Qwen3-8B |
+| PolarQuant | Reimpl-approximation (RoPE-pair polar quantisation, from description) | methods/lib/turbo.py | poor |
+| zlib entropy stage | own | methods/lib/entropy.py | +11% CR on KIVI 2-bit |
+| LKV | **Not done** | - | no public code; needs training of 9.6M-param head/budget predictors on ~Loom data |
+| KVzip / Fast KVzip / KVzap | **Not done** | repos cloned | scoring needs running the model on the context inside compress(); also token-eviction family (collapsed on leaderboard) |
+| RazorAttention / DuoAttention / CompressKV | **Not done** | duo-attention cloned; CompressKV repo disabled on GitHub | head classification needs offline retrieval-head profiling; eviction family |
+| PuzzleKV, PRKV, EntroKV, ChunkKV, ThinK, RocketKV, MixKVQ | **Not done** | ThinK repo exists (SalesforceAIResearch/ThinK) | PDFs/papers not yet reviewed; priority lowered after eviction collapsed on the leaderboard |
