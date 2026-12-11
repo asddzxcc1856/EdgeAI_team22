@@ -1,0 +1,28 @@
+{
+ "method": "kvtc12",
+ "dir": "20261211-075247-local-kvtc12-compress",
+ "n": 13,
+ "n_fail": 0,
+ "bench": "ruler-L4096-p1-s0-c64",
+ "cr": 11.910619668414611,
+ "perf": 105.16129032258064,
+ "key_rel": 0.18983305532958106,
+ "val_rel": 0.4324968907691437,
+ "attn_rel": 0.23664959571045688,
+ "attn_kl": 0.05440769481480631,
+ "top1": 0.7692307692307693,
+ "agree": 0.38461538461538464,
+ "comp_s": 2.387061757895236,
+ "e2e_max": 11.327583149075508,
+ "viol": 0,
+ "eligible": true,
+ "author": "1mmhg",
+ "id": "kvtc12-20261211-075209",
+ "hardware": {
+  "gpu": "NVIDIA GeForce RTX 3090 Ti",
+  "torch": "2.11.0+cu128",
+  "python": "3.13.18",
+  "max_gpu_gib": null
+ },
+ "results_dir": "/home/yihao/EdgeAI_team22/experiments/results/20261211-075247-local-kvtc12-compress"
+}

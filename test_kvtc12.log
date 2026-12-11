@@ -1,0 +1,7 @@
+[1/3] lint /home/yihao/EdgeAI_team22/submissions/kvtc12/compress.py
+  ok
+[2/3] synthetic smoke test (separate-process decompress)
+  $ framework.benchmark.benchmark_runner --method /home/yihao/EdgeAI_team22/submissions/kvtc12/compress.py --n ...
+  ok
+[3/3] real Qwen3-8B benchmark: ruler-L4096-p1-s0-c64
+  $ framework.benchmark.real_runner --methods /home/yihao/EdgeAI_team22/submissions/kvtc12/compress.py --source ...

@@ -1,0 +1,24 @@
+# Report 20261211-072159-smoke-kvtc12-20261211-072158
+
+> Local synthetic benchmark (tensor/attention level). Not an official result.
+
+## Overall
+
+| group | n_success | compression_ratio | key_rel_err | value_rel_err | attn_out_rel_err | attn_kl | compress_s | decompress_s | end_to_end_s |
+|---|---|---|---|---|---|---|---|---|---|
+| all | 3 | 0.9996 | 0 | 0 | 0 | 0 | 0.003951 | 4.235e-05 | 2.613 |
+
+## By scenario
+
+| group | n_success | compression_ratio | key_rel_err | value_rel_err | attn_out_rel_err | attn_kl | compress_s | decompress_s | end_to_end_s |
+|---|---|---|---|---|---|---|---|---|---|
+| gaussian | 1 | 0.9996 | 0 | 0 | 0 | 0 | 0.005645 | 4.517e-05 | 3.112 |
+| laplace | 1 | 0.9996 | 0 | 0 | 0 | 0 | 0.002812 | 4.581e-05 | 2.515 |
+| uniform | 1 | 0.9996 | 0 | 0 | 0 | 0 | 0.003396 | 3.607e-05 | 2.212 |
+
+## By seq_len
+
+| group | n_success | compression_ratio | key_rel_err | value_rel_err | attn_out_rel_err | attn_kl | compress_s | decompress_s | end_to_end_s |
+|---|---|---|---|---|---|---|---|---|---|
+| 512 | 3 | 0.9996 | 0 | 0 | 0 | 0 | 0.003951 | 4.235e-05 | 2.613 |
+

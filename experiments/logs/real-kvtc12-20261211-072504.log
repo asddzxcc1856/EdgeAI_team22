@@ -1,0 +1,104 @@
+Loading weights:   0%|          | 0/399 [00:00<?, ?it/s]Loading weights:  14%|█▍        | 57/399 [00:00<00:00, 546.74it/s]Loading weights:  28%|██▊       | 112/399 [00:00<00:00, 424.47it/s]Loading weights:  41%|████      | 163/399 [00:00<00:00, 456.01it/s]Loading weights:  53%|█████▎    | 210/399 [00:00<00:00, 397.57it/s]Loading weights:  64%|██████▍   | 256/399 [00:00<00:00, 415.24it/s]Loading weights:  78%|███████▊  | 312/399 [00:00<00:00, 453.32it/s]Loading weights:  90%|████████▉ | 359/399 [00:00<00:00, 431.29it/s]Loading weights: 100%|██████████| 399/399 [00:00<00:00, 457.02it/s]
+/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py:1790: FutureWarning: `past_key_values` is deprecated and will be removed in version 5.40.0 for `Qwen3ForCausalLM.forward`. Use `cache` instead.
+  return forward_call(*args, **kwargs)
+/home/yihao/EdgeAI_team22/framework/data_loader/kv_loader.py:87: FutureWarning: `past_key_values` is deprecated and will be removed in version 6.0.0 for `Qwen3ForCausalLM.generate`. Use `cache` instead.
+  out = model.generate(input_ids=ids, attention_mask=torch.ones_like(ids), past_key_values=cache,
+ruler-4096-cwe-3676          /home/yihao/EdgeAI_team22/submissions/kvtc12/compress.py success  CR=12.43 score=0.4
+ruler-4096-fwe-1349          /home/yihao/EdgeAI_team22/submissions/kvtc12/compress.py success  CR=11.89 score=1.0
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/yihao/EdgeAI_team22/framework/benchmark/real_runner.py", line 104, in <module>
+    main()
+    ~~~~^^
+  File "/home/yihao/EdgeAI_team22/framework/benchmark/real_runner.py", line 75, in main
+    for d in samples:
+             ^^^^^^^
+  File "/home/yihao/EdgeAI_team22/framework/benchmark/real_runner.py", line 70, in <genexpr>
+    samples = (live_sample(model, tok, it, min(a.max_new_tokens, a.cap_new_tokens or 10 ** 9), a.cap_new_tokens) for it in items)
+               ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yihao/EdgeAI_team22/framework/benchmark/real_runner.py", line 29, in live_sample
+    d = kv_loader.collect_kv(model, ids, 64)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/framework/data_loader/kv_loader.py", line 69, in collect_kv
+    model(input_ids=pre, past_key_values=cache, use_cache=True, logits_to_keep=1)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/utils/deprecation.py", line 178, in wrapped_func
+    return func(*args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/utils/generic.py", line 1081, in wrapper
+    output = func(self, *args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/models/qwen3/modeling_qwen3.py", line 472, in forward
+    outputs: BaseModelOutputWithPast = self.model(
+                                       ~~~~~~~~~~^
+        input_ids=input_ids,
+        ^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+        **kwargs,
+        ^^^^^^^^^
+    )
+    ^
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/utils/generic.py", line 1227, in wrapper
+    output = func(self, *args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/utils/output_capturing.py", line 362, in wrapper
+    outputs = func(self, *args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/utils/deprecation.py", line 178, in wrapped_func
+    return func(*args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/models/qwen3/modeling_qwen3.py", line 407, in forward
+    hidden_states = decoder_layer(
+        hidden_states,
+    ...<5 lines>...
+        **kwargs,
+    )
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/modeling_layers.py", line 124, in forward_with_checkpointing
+    return forward(self, *args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/utils/deprecation.py", line 178, in wrapped_func
+    return func(*args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/models/qwen3/modeling_qwen3.py", line 301, in forward
+    hidden_states, _ = self.self_attn(
+                       ~~~~~~~~~~~~~~^
+        hidden_states=hidden_states,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+        **kwargs,
+        ^^^^^^^^^
+    )
+    ^
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1885, in _call_impl
+    return inner()
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1833, in inner
+    result = forward_call(*args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/kernels/_internals/layer/layer.py", line 616, in new_forward
+    return orig_forward(self, *args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/utils/deprecation.py", line 178, in wrapped_func
+    return func(*args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/transformers/models/qwen3/modeling_qwen3.py", line 246, in forward
+    key_states = self.k_norm(self.k_proj(hidden_states).view(hidden_shape)).transpose(1, 2)
+                             ~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1779, in _wrapped_call_impl
+    return self._call_impl(*args, **kwargs)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/module.py", line 1790, in _call_impl
+    return forward_call(*args, **kwargs)
+  File "/home/yihao/EdgeAI_team22/.venv/lib/python3.13/site-packages/torch/nn/modules/linear.py", line 134, in forward
+    return F.linear(input, self.weight, self.bias)
+           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt
