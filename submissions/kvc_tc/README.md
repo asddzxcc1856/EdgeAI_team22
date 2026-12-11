@@ -36,6 +36,20 @@ head, no mask) has not been verified on the official decoder either (see kvc_std
 
 Max compress time: 8.0 s (8B, 4K) and 12.6 s (4B, 16K) on the RTX 5070 Ti.
 
+**Lower keep ratios (NOT official).** `kvc_tc_k20` and `kvc_tc_k15` are the same code with only the default
+`KVS_KEEP` changed, and the same `assets.pt`. CR / Perf:
+
+| Version | keep | Qwen3-8B team RULER-4K | Qwen3-4B heldout, C / A1 / A2 | dNLL (4B dev) |
+|---|---|---|---|---|
+| kvc_tc | 0.25 | 30.9 / 97.5 | 38.1 / 98.9 / 101.4 / 99.0 | 0.094 |
+| kvc_tc_k20 | 0.2 | 36.4 / 97.5 | 45.8 / 101.4 / 101.2 / 101.0 | 0.136 |
+| kvc_tc_k15 | 0.15 | 44.1 / 100.0 | 57.6 / 97.3 / 97.0 / 98.3 | 0.229 |
+
+Generation scores move by about ±3 points from single items flipping. The dNLL shows quality going down
+steadily with the keep ratio. At keep 0.15 the heldout run starts losing needles (niah_uuid 6 → 5,
+niah_multivalue 6 → 5.25), which leaves about one item of margin above 95. CR depends on length. The fixed cost of sinks and the
+recent window weighs more on short prompts, so the 4K benchmark shows lower CR than the 4k–16k heldout.
+
 Teacher-forced NLL increase of the uncompressed answer (dNLL, Qwen3-4B, dev, 96 items; lower is better). The
 codec is the only difference between rows:
 

@@ -311,6 +311,18 @@ v4 的壓縮率來自在 compress 內用模型產生並驗證答案（3.1、3.5�
 
 表內格式為「壓縮率／Perf」。新版 Perf 下降 2–5 點，來自少數幾題翻轉（multifieldqa_en −1、qasper +1、niah_multiquery／multivalue 各 −0.25、cwe −0.1）。compress 最長 12.6 秒（4B，16k，RTX 5070 Ti）。
 
+**降低保留比例**（其餘設定相同，只改預設 `KVS_KEEP`；`assets.pt` 相同）：
+
+| 版本 | keep | 8B 組員 benchmark（13 題） | 4B heldout（96 題），C／A1／A2 | dNLL（4B dev） |
+|---|---|---|---|---|
+| `submission_tc` | 0.25 | 30.9／97.5 | 38.1／98.9／101.4／99.0 | 0.094 |
+| `submission_tc_k20` | 0.2 | 36.4／97.5 | 45.8／101.4／101.2／101.0 | 0.136 |
+| `submission_tc_k15` | 0.15 | 44.1／100.0 | 57.6／97.3／97.0／98.3 | 0.229 |
+
+- 生成分數的雜訊約 ±3 點（每題翻轉 1–2 點），dNLL 才看得出 0.25 → 0.2 → 0.15 的品質逐步下降。
+- keep 0.15 在 heldout 開始掉 needle：niah_uuid 6 → 5、niah_multivalue 6 → 5.25。Perf 97 離 95 的門檻只剩約一題的餘裕。
+- 壓縮率依長度而定：同一版在 4K 的 8B benchmark 比在 4k–16k 的 heldout 低，因為 sink 與 recent window 的固定成本在短 prompt 佔比較大。舊版 std 官方 24.71、本地 8B benchmark 23.6、4B heldout 28.7，官方大約落在兩者之間。
+
 ## 5. 風險與待確認事項
 
 1. **第一個答案 token 的 decode 慣例**：我們同時驗證 C 與 A1，A2 不驗證。若官方採用其他方式（例如 A2），極小預算的樣本可能崩壞（本地 A2 在 k=2–4 時偶爾輸出無關文字）。**建議向主辦確認**。若確認是 C，可設 `KVC_VARIANTS=C`，省下 A1 的驗證成本（見 4.3）。
