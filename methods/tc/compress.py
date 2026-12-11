@@ -155,6 +155,7 @@ class KVCompressor:
         self.model = model
         self.tok = tokenizer
         self.last_stats = None
+        self._lnv = torch.zeros(1)
         dev = next(model.parameters()).device if model is not None else torch.device(
             "cuda" if torch.cuda.is_available() else "cpu")
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ASSETS)
@@ -309,6 +310,8 @@ class KVCompressor:
             bits = self._alloc_global(sd16.float() ** 2, keep_tc.sum(-1), b0)
         else:
             bits = self._alloc(sd16.float() ** 2, budget)
+        if which == "k":                                                  # expected logit-noise variance per head
+            self._lnv = (self.D[bits.long()] * sd16.float() ** 2).sum(-1) / HD
         chunks, elv = [], []
         for li in range(N_LAYERS):
             Y = torch.matmul(getX(li) - self.mu[which][li][:, None], self.F[which][li].transpose(1, 2))
@@ -458,7 +461,8 @@ class KVCompressor:
                "vr": torch.stack([kv[li][1][0, :, :nraw] for li in range(N_LAYERS)]),
                "k": ek, "v": ev}
         torch.cuda.synchronize()
-        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), nfit=nfit, t_score=round(t1 - t0, 2),
+        self.last_stats = dict(kept_frac=round(float(keep.float().mean()), 4), nfit=nfit, lnv_mean=round(float(self._lnv.mean()), 3),
+                               lnv_med=round(float(self._lnv.median()), 3), lnv_max=round(float(self._lnv.max()), 3), t_score=round(t1 - t0, 2),
                                t_quant=round(time.time() - t1, 2))
         return out
 

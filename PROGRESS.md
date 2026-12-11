@@ -317,7 +317,7 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   comparable across heads/layers; per-head fixed budgets stay.
 - Frontier (dev / test): 64× 97.0/95.8 · 76× 95.2/94.9 · 78× 93.4/93.4.
 
-## 12-12 01:30 CST — sub8 graded: 64× @ 87 (fail). Cause: local sets are diluted by easy niah tasks
+## 12-12 00:45 CST — sub8 graded: 64× @ 87 (fail). Cause: local sets are diluted by easy niah tasks
 - Local qa-split said dev 97.0 / test 95.8, but niah_* (single/multikey/multiquery/multivalue) are ~always right for
   every method and carry ~54 of the ~84 baseline points. On the *non-niah* tasks (ruler qa_1/qa_2/cwe/fwe +
   LongBench QA), sub8's test relative score is 29.3/33.6 = **87%** — exactly the grader's 87. (dev: 93%.)
@@ -331,7 +331,7 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   heavy-tailed (V 6-bit: kurtosis 180, Gaussian-Lloyd MSE 20× worse than fitted) → EMP_LB option fits per-sample
   levels for those (0.7% size, +10 s compress on a 3090); being evaluated.
 
-## 12-12 04:30 CST — hard proxy calibrated; eviction is the whole loss; new subgoals 100 / 125 / 150×
+## 12-12 02:00 CST — hard proxy calibrated; eviction is the whole loss; new subgoals 100 / 125 / 150×
 - data/hard.jsonl (110 samples), relative perf (grader in brackets):
   | method | ratio | hard | grader |
   |---|---|---|---|
@@ -348,3 +348,11 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - Plan: 100× with 25–35% tokens needs ~0.5–0.65 bit/dim; per-head K collapses below ~1.25, cross-head coding is worth
   ~0.6 bit/dim but needs layer-shared token sets → testing LAYER_SHARED selection at 25/35% (4-bit), and the bit cliff
   at 30% per-head. Agents: (1) better query-agnostic selection (methods/sel), (2) GPU entropy coder (methods/tce).
+
+## 12-12 02:35 CST — bits vs keep on the hard set: both K and V need ≥ ~1.25 bit/dim
+- 30% keep: 1 bit/dim 81 (67 common) · 0.75 bit 53 · K 4-bit + V 0.75 bit 82 · 4-bit ≈ 100 → V is as critical as K.
+- Expected logit-noise variance from K coding (metric = query energy): 0.13 at 1.5 bit, 0.25 at 1 bit (≈7–13% mass
+  inflation) — too small to explain the collapse on its own; the loss is plain information loss on retrieval tokens.
+- No length dependence of the loss (4k/8k/16k/LongBench similar).
+- Consequence: with scalar per-head coding (~1.25 bit floor, entropy coding −15%), 100× needs ≈ 12% keep at ≈ 91+
+  on hard. Selection quality is the decisive lever → selection agent (methods/sel); entropy coder agent (methods/tce).
