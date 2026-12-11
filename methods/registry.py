@@ -119,7 +119,18 @@ TURBO = {   # TurboQuant-MSE and PolarQuant-style (own reimplementations, method
 KVTC = ["kvtc_a0.5", "kvtc_a0.75", "kvtc_a1.0", "kvtc_a1.25", "kvtc_a1.5", "kvtc_a1.75", "kvtc_a2.0", "kvtc_a2.5", "kvtc_a3.0"]   # reimplementation from paper
 
 
+PUZZLE = {
+    "puzzlekv_r16_14": dict(),
+    "puzzlekv_r16_14_q8": dict(bits=8),
+    "puzzlekv_r16_14_q4_z": dict(bits=4, zlib=3),
+    "puzzlekv_r8_6_q4_z": dict(rank_k=8, rank_v=6, bits=4, zlib=3),
+}
+
+
 def get(name: str):
+    if name in PUZZLE:
+        from methods.lib.puzzle import make_compressor as mp
+        return mp(PUZZLE[name])
     if name in TURBO:
         from methods.lib.turbo import make_compressor as mt
         return mt(TURBO[name])

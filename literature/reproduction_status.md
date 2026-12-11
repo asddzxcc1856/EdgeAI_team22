@@ -122,3 +122,7 @@ compress() DOES receive the model (KVCompressor.__init__(model, tokenizer)); tok
 (nearest neighbour over RMSNorm(embedding); cosine 0.99999, ids identical in test). Repeat-context pass (chunked prefill, max attention over repeat queries and GQA group) costs ~3.8 s at 4K.
 Local RULER 4K (25 q): kvzip_r60_kivi2 CR 7.63 / Perf 88.4 (not eligible), kvzip_r40_kivi2 10.83 / 57.4. Worse than SnapKV here because RULER's question is at the end: a query-agnostic score drops tokens the question needs.
 FLATTENABLE: kvzip.py now runs the repeat pass with a hand-written layer loop over the model's own modules (no transformers import, no HF cache); build_submission.py kvzip_r60_kivi2 <dir> gives a compress.py that passes the local policy lint and runs end-to-end (CR 7.63 / Perf 73.1 vs 88.4 for the earlier HF-forward version; scores correlate 0.999, the gap is borderline-token selection noise on 25 questions - neither is eligible).
+
+## PuzzleKV (arXiv 2608.23843, paper found by web search, PDF in literature/papers/) - implemented from the paper, methods/lib/puzzle.py
+Page-wise (P=32) truncated SVD per layer/head, ranks (rK,rV)=(16,14) = paper default, sink 32 + window 128 dense, optional int4 factors + zlib; no code released by the authors.
+RULER 4K (25 q): puzzlekv_r16_14 CR 1.65 / 100.0; puzzlekv_r16_14_q4_z 5.90 / 100.3 (eligible); puzzlekv_r8_6_q4_z 9.56 / 25.5 (fail). Well below KVTC (CR 10-13 at ~100). Post-RoPE keys, decompress-to-dense (no mixed-attention kernel).

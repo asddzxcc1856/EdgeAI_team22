@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from methods.registry import CONFIGS, XKV, KVTC  # noqa: E402
+from methods.registry import CONFIGS, XKV, KVTC, PUZZLE  # noqa: E402
 
 LIB = ROOT / "methods" / "lib"
 
@@ -44,7 +44,21 @@ def build_kvtc(name, out_dir):
     return out / "compress.py"
 
 
+def build_puzzle(name, out_dir):
+    head = (f'"""Auto-generated from methods/registry.py::{name}."""\nimport zlib\n\nimport torch\n\n')
+    body = _body("entropy", [(r"^import zlib\n", "")]) + _body("puzzle", [(r"\bentropy\.", "")])
+    out = Path(out_dir) / "compress.py"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(head + body + f"\n\n_Impl = make_compressor({PUZZLE[name]!r})\n\n\n" + "class KVCompressor:\n    query_window = 64\n\n"
+                   "    def __init__(self, model=None, tokenizer=None):\n        self._impl = _Impl(model, tokenizer)\n\n"
+                   "    def compress(self, kv, queries, info):\n        return self._impl.compress(kv, queries, info)\n\n"
+                   "    def decompress(self, compressed):\n        return self._impl.decompress(compressed)\n")
+    return out
+
+
 def build(name, out_dir):
+    if name in PUZZLE:
+        return build_puzzle(name, out_dir)
     if name in KVTC:
         return build_kvtc(name, out_dir)
     xk = name in XKV
