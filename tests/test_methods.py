@@ -26,7 +26,10 @@ def test_registry_methods_roundtrip(name):
     c = get(name)(None, None)
     out = c.decompress(c.compress(s.kv, s.queries, s.info))
     for (k, v), (rk, rv) in zip(s.kv, out):
-        assert rk.shape == k.shape and rv.shape == v.shape and rk.dtype == k.dtype
+        if CONFIGS[name].get("exact"):
+            assert rk.shape == rv.shape and rk.shape[:2] == k.shape[:2] and 1 <= rk.shape[2] <= k.shape[2] and rk.dtype == k.dtype
+        else:
+            assert rk.shape == k.shape and rv.shape == v.shape and rk.dtype == k.dtype
         assert torch.isfinite(rk.float()).all()
     if name == "identity" or name == "kivi_b8":
         assert (out[0][0].float() - s.kv[0][0].float()).abs().max() < 0.1
@@ -40,4 +43,4 @@ def test_registry_methods_on_cuda(name):
     c = get(name)(None, None)
     out = c.decompress(c.compress(s.kv, s.queries, s.info))
     for (k, v), (rk, rv) in zip(s.kv, out):
-        assert rk.shape == k.shape and rk.device.type == "cuda" and torch.isfinite(rk.float()).all()
+        assert (rk.shape == k.shape or CONFIGS[name].get("exact")) and rk.device.type == "cuda" and torch.isfinite(rk.float()).all()

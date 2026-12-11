@@ -15,6 +15,7 @@ def make_compressor(cfg: dict):
     kb, vb = cfg.get("k_bits", 16), cfg.get("v_bits", 16)
     G, R = cfg.get("group", 32), cfg.get("residual", 0)
     rank, key_mode = cfg.get("rank", 0), cfg.get("key_mode", "channel")
+    exact = cfg.get("exact", False)      # True: return only the kept tokens (L < seq_len), no zero-fill
 
     class KVCompressor:
         config = dict(cfg)
@@ -57,7 +58,8 @@ def make_compressor(cfg: dict):
                         idx = e["idx"].long()
                     else:
                         idx = evict.streaming_indices(T, e["span"][1]).unsqueeze(0).expand(c["H"], -1).to(k.device)
-                    k, v = evict.scatter_zero(k, idx, T), evict.scatter_zero(v, idx, T)
+                    if not exact:
+                        k, v = evict.scatter_zero(k, idx, T), evict.scatter_zero(v, idx, T)
                 out.append((k, v))
             return out
 

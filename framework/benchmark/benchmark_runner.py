@@ -36,13 +36,15 @@ def validate_output(orig_kv, out):
     if not isinstance(out, (list, tuple)) or len(out) != len(orig_kv):
         return "bad_structure", f"expected list of {len(orig_kv)} layers"
     for i, ((k, v), pair) in enumerate(zip(orig_kv, out)):
-        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
-            return "bad_structure", f"layer {i}: not a (k, v) pair"
+        if not isinstance(pair, (list, tuple)) or len(pair) not in (2, 3):
+            return "bad_structure", f"layer {i}: not a (k, v[, mask]) tuple"
         for name, a, b in (("key", k, pair[0]), ("value", v, pair[1])):
-            if tuple(b.shape) != tuple(a.shape):
+            if b.dim() != 4 or b.shape[:2] != a.shape[:2] or b.shape[3] != a.shape[3] or not (1 <= b.shape[2] <= a.shape[2]):
                 return "shape_mismatch", f"layer {i} {name}: {tuple(a.shape)} vs {tuple(b.shape)}"
             if b.dtype != a.dtype:
                 return "dtype_mismatch", f"layer {i} {name}: {a.dtype} vs {b.dtype}"
+        if pair[0].shape != pair[1].shape:
+            return "shape_mismatch", f"layer {i}: key/value length differ"
     return None, ""
 
 
@@ -110,8 +112,11 @@ def evaluate_kv(method_path, kv, queries, info, device, tmp: Path, rec: dict, is
             rec.update(status="failure", failure=cat, detail=detail)
             return None
         md = "cuda" if torch.cuda.is_available() else None   # metric device only; values identical
-        rec["reconstruction"] = kv_reconstruction(kv, out, md)
-        rec["attention"] = attention_metrics(queries, kv, out, md)
+        if all(tuple(o[0].shape) == tuple(k.shape) for o, (k, _) in zip(out, kv)):
+            rec["reconstruction"] = kv_reconstruction(kv, out, md)
+            rec["attention"] = attention_metrics(queries, kv, out, md)
+        else:   # variable-length output (real eviction): positionwise tensor metrics undefined
+            rec["reconstruction"], rec["attention"] = {"per_layer": []}, {}
         rec["compress_s"] = timer.stages["compress"]
         rec["serialize_s"] = timer.stages["serialize"]
         rec["decompress_s"] = w["decompress_s"]

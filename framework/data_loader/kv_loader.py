@@ -90,3 +90,61 @@ def generate_from_kv(model, tok, input_ids, kv, max_new_tokens=64):
     new = out.sequences[0, ids.shape[1]:]
     return {"text": tok.decode(new, skip_special_tokens=True), "token_ids": new.cpu().tolist(),
             "first_logits": out.scores[0][0].float().cpu()}
+
+
+# ---- generation from a compressed cache with per-layer lengths / per-head masks (competition spec) ----
+_MASKS = {"m": None}
+
+
+def _register_masked_attention():
+    from transformers import AttentionInterface, AttentionMaskInterface
+    from transformers.integrations.sdpa_attention import sdpa_attention_forward
+    from transformers.masking_utils import sdpa_mask
+    if "kvmask" in AttentionInterface._global_mapping:
+        return
+
+    def fn(module, query, key, value, attention_mask, **kw):
+        m = _MASKS["m"][module.layer_idx]                       # bool [1, Hkv, L] or None
+        Lk = key.shape[2]
+        full = torch.ones(1, key.shape[1], Lk, dtype=torch.bool, device=key.device)
+        if m is not None:
+            full[:, :, :m.shape[2]] = m.to(key.device)           # newly appended tokens stay visible
+        g = query.shape[1] // key.shape[1]
+        full = full.repeat_interleave(g, dim=1)[:, :, None, :]   # [1, Hq, 1, Lk]
+        kw.pop("is_causal", None)
+        return sdpa_attention_forward(module, query, key, value, full, is_causal=False, **kw)
+
+    AttentionInterface.register("kvmask", fn)
+    AttentionMaskInterface.register("kvmask", sdpa_mask)
+
+
+@torch.no_grad()
+def generate_from_compressed(model, tok, input_ids, out, max_new_tokens=64):
+    """Greedy decode from decompress() output: list of (k, v) or (k, v, mask); per-layer L may differ.
+    New tokens get original-position RoPE (continue from len(ids)-1) and are visible to all heads."""
+    _register_masked_attention()
+    dev = model.device
+    T = input_ids.shape[1]
+    cache = DynamicCache(ddp_cache_data=[(e[0].to(dev), e[1].to(dev)) for e in out])
+    _MASKS["m"] = [(e[2] if len(e) > 2 else None) for e in out]
+    old = model.config._attn_implementation
+    model.set_attn_implementation("kvmask")
+    try:
+        e = model.generation_config.eos_token_id
+        eos = set(e if isinstance(e, list) else [e if e is not None else tok.eos_token_id])
+        cur, pos, toks, first = input_ids[:, -1:].to(dev), T - 1, [], None
+        for i in range(max_new_tokens):
+            o = model(input_ids=cur, past_key_values=cache, use_cache=True,
+                      position_ids=torch.tensor([[pos]], device=dev), cache_position=torch.tensor([pos], device=dev))
+            lg = o.logits[0, -1].float()
+            if first is None:
+                first = lg.cpu()
+            nxt = int(lg.argmax())
+            toks.append(nxt)
+            if nxt in eos:
+                break
+            cur, pos = torch.tensor([[nxt]], device=dev), pos + 1
+    finally:
+        model.set_attn_implementation(old)
+        _MASKS["m"] = None
+    return {"text": tok.decode(toks, skip_special_tokens=True), "token_ids": toks, "first_logits": first}

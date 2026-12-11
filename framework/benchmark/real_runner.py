@@ -85,7 +85,7 @@ def main():
             with tempfile.TemporaryDirectory() as td:
                 out = evaluate_kv(m, kv, qs, dict(info, sample_id=item["id"]), dev, Path(td), rec, a.isolate)
             if out is not None:
-                g = kv_loader.generate_from_kv(model, tok, d["input_ids"], out, mnt)
+                g = kv_loader.generate_from_compressed(model, tok, d["input_ids"], out, mnt)
                 rec.update(answer=g["text"], baseline_answer=d["baseline_text"],
                            score=score_answer(g["text"], item["answers"], match), baseline_score=d["baseline_score"],
                            agrees_with_baseline=answer_agreement(g["text"], d["baseline_text"]),

@@ -74,7 +74,7 @@ def test_wrong_shape_reported(tmp_path):
         class KVCompressor:
             def __init__(self, m, t): pass
             def compress(self, kv, q, info): return kv
-            def decompress(self, c): return [(k[:, :, :10], v[:, :, :10]) for k, v in c]
+            def decompress(self, c): return [(k[:, :4], v[:, :4]) for k, v in c]
     """)
     agg, _ = _run(tmp_path, p)
     assert agg["failures"][0]["category"] == "shape_mismatch"
