@@ -1,0 +1,10 @@
+# Evaluation environment pinned to hack.pdf section 2.2 (Python 3.13.5).
+# torch is installed separately from the CUDA 12.8 index (see setup_env.sh).
+torch==2.11.0
+triton==3.6.0
+transformers==4.57.6
+tokenizers==0.22.2
+safetensors==0.8.0
+accelerate==1.16.0
+huggingface_hub==0.36.2
+numpy==2.5.5
