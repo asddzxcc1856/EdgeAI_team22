@@ -26,6 +26,13 @@ def make_compressor(cfg: dict):
         def __init__(self, model=None, tokenizer=None):
             pass
 
+        if sel and sel.startswith("obs_"):
+            def observe_prefill(self, layer_idx, hidden_states, queries, keys, values):
+                if not hasattr(self, "_obs"):
+                    self._obs = {}
+                with torch.no_grad():
+                    self._obs[layer_idx] = evict.obs_scores(sel[4:], queries, keys).cpu()
+
         def _layer_ratio(self, l, L):
             if not pyramid or L == 1:
                 return ratio
@@ -38,9 +45,12 @@ def make_compressor(cfg: dict):
                 entry = {"T": T}
                 if sel:
                     keep = max(1, int(round(T * self._layer_ratio(l, L))))
-                    if sel == "adakv":
-                        idx, cnt = evict.adakv_indices(queries[l], k, keep)
+                    if sel in ("adakv", "entrokv"):
+                        idx, cnt = (evict.adakv_indices if sel == "adakv" else evict.entrokv_indices)(queries[l], k, keep)
                         entry["cnt"] = cnt.to(torch.int32)
+                        entry["idx"] = idx.to(torch.int16)
+                    elif sel.startswith("obs_"):
+                        idx = evict.indices_from_scores(self._obs[l].to(k.device), keep).to(k.device)
                         entry["idx"] = idx.to(torch.int16)
                     elif sel == "chunkkv":
                         idx = evict.chunkkv_indices(queries[l], k, keep).to(k.device)
@@ -71,7 +81,7 @@ def make_compressor(cfg: dict):
                         idx = evict.snapkv_indices(queries[l], k, keep).to(k.device)
                         entry["idx"] = idx.to(torch.int16)
                     k, v = evict.gather(k, idx), evict.gather(v, idx)
-                    if sel in ("adakv", "duo"):     # zero the padding rows (masked out at decompress)
+                    if sel in ("adakv", "duo", "entrokv"):     # zero the padding rows (masked out at decompress)
                         padm = (torch.arange(idx.shape[1], device=k.device)[None, :] < cnt[:, None]).view(1, -1, idx.shape[1], 1)
                         k, v = k * padm, v * padm
                 if think:
@@ -120,7 +130,7 @@ def make_compressor(cfg: dict):
                     full.scatter_(3, e["ci"].long().view(1, *e["ci"].shape)[:, :, None, :].expand(1, -1, k.shape[2], -1), k)
                     k = full
                 T = e["T"]
-                if sel in ("adakv", "duo"):
+                if sel in ("adakv", "duo", "entrokv"):
                     cnt = e["cnt"].long()
                     m = (torch.arange(k.shape[2], device=k.device)[None, :] < cnt[:, None]).unsqueeze(0)
                     out.append((k, v, m))

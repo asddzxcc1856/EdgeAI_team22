@@ -19,7 +19,10 @@ def test_quant_error_bound():
     assert (xh - x).abs().max() <= (s.float().max() / 2 + 1e-3)
 
 
-@pytest.mark.parametrize("name", list(CONFIGS))
+_OBS = [n for n, c in CONFIGS.items() if str(c.get("select", "")).startswith("obs_")]
+
+
+@pytest.mark.parametrize("name", [n for n in CONFIGS if n not in _OBS])
 def test_registry_methods_roundtrip(name):
     spec = build_specs(1, seq_lens=[200], scenarios=["gaussian"], num_layers=36)[0]
     s = generate_sample(spec, layers=[0, 1, 2])
@@ -37,7 +40,7 @@ def test_registry_methods_roundtrip(name):
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="no CUDA")
-@pytest.mark.parametrize("name", [n for n in CONFIGS])
+@pytest.mark.parametrize("name", [n for n in CONFIGS if n not in _OBS])
 def test_registry_methods_on_cuda(name):
     spec = build_specs(1, seq_lens=[300], scenarios=["gaussian"], num_layers=36)[0]
     s = generate_sample(spec, layers=[0, 1], device="cuda")
@@ -46,3 +49,17 @@ def test_registry_methods_on_cuda(name):
     for (k, v), o_ in zip(s.kv, out):
         rk, rv = o_[0], o_[1]
         assert (rk.shape == k.shape or CONFIGS[name].get("exact")) and rk.device.type == "cuda" and torch.isfinite(rk.float()).all()
+
+
+def test_observe_prefill_methods_use_observed_scores():
+    T = 400
+    q = torch.randn(1, 32, T, 128).bfloat16()
+    k = torch.randn(1, 8, T, 128).bfloat16()
+    v = torch.randn(1, 8, T, 128).bfloat16()
+    for name in _OBS:
+        c = get(name)(None, None)
+        for l in range(2):
+            c.observe_prefill(l, None, q, k, v)
+        out = c.decompress(c.compress([(k, v)] * 2, [q[:, :, -64:]] * 2, {}))
+        frac = (out[0][0].abs().sum(-1) > 0).float().mean().item()
+        assert 0.55 < frac < 0.65

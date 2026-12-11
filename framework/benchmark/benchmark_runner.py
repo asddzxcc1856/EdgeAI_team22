@@ -56,7 +56,7 @@ def _run_worker(module, args, workdir: Path, isolate: bool, timeout=1200):
     return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
 
 
-def evaluate_kv(method_path, kv, queries, info, device, tmp: Path, rec: dict, isolate: bool = False):
+def evaluate_kv(method_path, kv, queries, info, device, tmp: Path, rec: dict, isolate: bool = False, observe=None):
     """Core protocol shared by synthetic and real-model runs.
     isolate=False: compress runs in this process (fast; for trusted methods).
     isolate=True : compress AND decompress each run in a separate bubblewrap-sandboxed process
@@ -92,6 +92,8 @@ def evaluate_kv(method_path, kv, queries, info, device, tmp: Path, rec: dict, is
             reset_gpu_peak()
             with timer.stage("init"):
                 comp = cls(None, None)
+            if observe is not None and hasattr(comp, "observe_prefill"):
+                observe(comp)                      # prefill replay feeding observe_prefill (not part of compress time)
             with timer.stage("compress"):
                 compressed = comp.compress(copy.deepcopy(kv), queries, info)
             with timer.stage("serialize"):

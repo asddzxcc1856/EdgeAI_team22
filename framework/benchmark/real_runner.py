@@ -83,7 +83,8 @@ def main():
             rec = {"sample_id": item["id"], "seed": item["meta"]["seed"], "seq_len": info["seq_len"],
                    "scenario": item["category"], "match": match}
             with tempfile.TemporaryDirectory() as td:
-                out = evaluate_kv(m, kv, qs, dict(info, sample_id=item["id"]), dev, Path(td), rec, a.isolate)
+                out = evaluate_kv(m, kv, qs, dict(info, sample_id=item["id"]), dev, Path(td), rec, a.isolate,
+                                  observe=lambda comp, ids=d["input_ids"]: kv_loader.run_observed_prefill(model, ids, comp))
             if out is not None:
                 g = kv_loader.generate_from_compressed(model, tok, d["input_ids"], out, mnt)
                 rec.update(answer=g["text"], baseline_answer=d["baseline_text"],

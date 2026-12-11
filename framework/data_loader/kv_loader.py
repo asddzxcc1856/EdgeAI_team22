@@ -148,3 +148,32 @@ def generate_from_compressed(model, tok, input_ids, out, max_new_tokens=64):
         model.set_attn_implementation(old)
         _MASKS["m"] = None
     return {"text": tok.decode(toks, skip_special_tokens=True), "token_ids": toks, "first_logits": first}
+
+
+@torch.no_grad()
+def run_observed_prefill(model, input_ids, comp):
+    """Competition `observe_prefill` emulation: re-run the prefill of ids[:-1] and call
+    comp.observe_prefill(layer_idx, hidden_states, queries, keys, values) after each layer's projections
+    (hidden_states = attention input after input_layernorm; q/k post-norm post-RoPE; copies on the model device)."""
+    ids = input_ids.to(model.device)[:, :-1]
+    hooks = []
+
+    def make(i):
+        def hook(attn, args, kwargs):
+            h = kwargs.get("hidden_states", args[0] if args else None)
+            cos, sin = kwargs["position_embeddings"]
+            shape = (*h.shape[:-1], -1, attn.head_dim)
+            q = attn.q_norm(attn.q_proj(h).view(shape)).transpose(1, 2)
+            k = attn.k_norm(attn.k_proj(h).view(shape)).transpose(1, 2)
+            v = attn.v_proj(h).view(shape).transpose(1, 2)
+            q, k = apply_rotary_pos_emb(q, k, cos, sin)
+            comp.observe_prefill(i, h.clone(), q.clone(), k.clone(), v.clone())
+        return hook
+
+    for i, layer in enumerate(model.model.layers):
+        hooks.append(layer.self_attn.register_forward_pre_hook(make(i), with_kwargs=True))
+    try:
+        model(input_ids=ids, past_key_values=DynamicCache(), use_cache=True, logits_to_keep=1)
+    finally:
+        for h in hooks:
+            h.remove()
