@@ -75,6 +75,14 @@ N_QCOMP = 1
 ASSETS = "assets.pt"
 REPEAT_TEXT = "\n\nRepeat the previous context exactly."
 SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+SCORER = "kvzip"      # "kvzip": one repeat pass over the whole context, softmax over the whole cache (default)
+                      # "chunk": official-KVzip chunking (methods/sel): per-chunk repeat prompts, scoring softmax over
+                      #   sink + own chunk + feed; AM/REFIT probe queries are sampled from the chunk passes
+CHUNK_SZ = 2000       # chunk scorer: context tokens per chunk
+CHUNK_PREV = 8        # chunk scorer: tokens of the previous chunk quoted in the chunk prompt
+AGG = "max"           # chunk scorer: "max" | "mean" (sum) of attention over reconstruction queries
+REPEAT_TEXT2 = "\n\nRepeat the part of the previous context exactly, starting with"
+# (sel__chmeans64 = SCORER "chunk", AGG "mean", N_SINK 64)
 # ----------------
 
 N_LAYERS, N_KV, N_Q, HD = 36, 8, 32, 128
@@ -250,6 +258,99 @@ class KVCompressor:
         return smax, Qc
 
     @torch.no_grad()
+    def _tf(self, kv, feed, S, scorer):
+        """Teacher-force `feed` at positions S.. on top of the full cache (no cache update). Every layer calls
+        scorer(li, q [32, T, 128] post-RoPE, Ka [8, S + T, 128] cache + feed keys, scaling)."""
+        mdl = self.model.model
+        dev = kv[0][0].device
+        T = len(feed)
+        H = mdl.embed_tokens(torch.tensor(feed, device=dev)[None])
+        cos, sin = mdl.rotary_emb(H, torch.arange(S, S + T, device=dev)[None])
+        mask = torch.ones(T, S + T, dtype=torch.bool, device=dev)
+        mask[:, S:] = torch.ones(T, T, dtype=torch.bool, device=dev).tril()
+        for li, layer in enumerate(mdl.layers):
+            att = layer.self_attn
+            x = layer.input_layernorm(H)
+            q = att.q_norm(att.q_proj(x).view(1, T, N_Q, HD)).transpose(1, 2)
+            k = att.k_norm(att.k_proj(x).view(1, T, N_KV, HD)).transpose(1, 2)
+            v = att.v_proj(x).view(1, T, N_KV, HD).transpose(1, 2)
+            q, k = apply_rotary_pos_emb(q, k, cos, sin)
+            Ka = torch.cat([kv[li][0], k], 2)
+            Va = torch.cat([kv[li][1], v], 2)
+            Kr = Ka.repeat_interleave(GRP, 1)
+            Vr = Va.repeat_interleave(GRP, 1)
+            o = torch.empty_like(q)
+            for s0 in range(0, T, 512):       # query blocks bound the memory of the masked (mem-efficient) kernel
+                s1 = min(T, s0 + 512)
+                o[:, :, s0:s1] = torch.nn.functional.scaled_dot_product_attention(
+                    q[:, :, s0:s1], Kr, Vr, attn_mask=mask[None, None, s0:s1], scale=att.scaling)
+            del Kr, Vr
+            scorer(li, q[0], Ka[0], att.scaling)
+            del Ka, Va
+            H = H + att.o_proj(o.transpose(1, 2).reshape(1, T, N_Q * HD))
+            H = H + layer.mlp(layer.post_attention_layernorm(H))
+
+    @torch.no_grad()
+    def _score_chunks(self, kv, ids, start, S, nq):
+        """Official-KVzip-style chunked reconstruction (methods/sel). Each chunk of CHUNK_SZ context tokens is
+        teacher-forced as [repeat prompt (+ last CHUNK_PREV tokens of the previous chunk) + SUFFIX + chunk] at
+        positions S.. on top of the full cache; a cached token of the chunk is scored by the attention it gets
+        under a softmax restricted to sink (< start) + own chunk + feed, aggregated over the group's queries by
+        max (AGG "max") or sum (AGG "mean").
+        Returns (score [36, 8, S], Qc[li] [nq, 32, 128] probe queries sampled across the chunk passes (post-RoPE),
+        qpos [nq] their true positions)."""
+        dev = kv[0][0].device
+        smax = torch.zeros(N_LAYERS, N_KV, S, device=dev)
+        ssum = torch.zeros(N_LAYERS, N_KV, S, device=dev) if AGG == "mean" else None
+        suf = self.tok(SUFFIX, add_special_tokens=False)["input_ids"]
+        p1 = self.tok(REPEAT_TEXT, add_special_tokens=False)["input_ids"]
+        p2 = self.tok(REPEAT_TEXT2, add_special_tokens=False)["input_ids"]
+        ns = start
+        bounds = list(range(start, S, CHUNK_SZ)) + [S]
+        feeds = []
+        for i in range(len(bounds) - 1):
+            c0, c1 = bounds[i], bounds[i + 1]
+            pre = p1 if i == 0 else p2 + ids[max(start, c0 - CHUNK_PREV):c0]
+            feeds.append(pre + suf + ids[c0:c1])
+        Ts = [len(f) for f in feeds]
+        cum = [0]
+        for t in Ts:
+            cum.append(cum[-1] + t)
+        qb = [int(round(nq * c / cum[-1])) for c in cum]                     # probe queries per chunk (sum = nq)
+        Qp = [[] for _ in range(N_LAYERS)]
+        qpos = []
+        for i in range(len(feeds)):
+            c0, c1 = bounds[i], bounds[i + 1]
+            feed, T, nc = feeds[i], Ts[i], c1 - c0
+            npk = qb[i + 1] - qb[i]
+            pick = torch.linspace(0, T - 1, npk, device=dev).long() if npk > 0 else None
+            if pick is not None:
+                qpos.append(S + pick)
+
+            def scorer(li, q, Ka, scaling, c0=c0, c1=c1, nc=nc, T=T, pick=pick):
+                if pick is not None:
+                    Qp[li].append(q[:, pick].transpose(0, 1).float())
+                Kl = torch.cat([Ka[:, :ns], Ka[:, c0:c1], Ka[:, S:]], 1)
+                for s0 in range(0, T, SCORE_SUB):
+                    s1 = min(T, s0 + SCORE_SUB)
+                    m = s1 - s0
+                    qs = q[:, s0:s1].reshape(N_KV, GRP * m, HD)
+                    causal = (torch.arange(T, device=dev)[None, :] >
+                              (s0 + torch.arange(m, device=dev)).repeat(GRP)[:, None])[None]
+                    lg = torch.matmul(qs, Kl.transpose(1, 2)).float().mul_(scaling)
+                    lg[:, :, ns + nc:].masked_fill_(causal, float("-inf"))
+                    pr = torch.softmax(lg, -1)[:, :, ns:ns + nc]
+                    del lg
+                    torch.maximum(smax[li, :, c0:c1], pr.amax(1), out=smax[li, :, c0:c1])
+                    if ssum is not None:
+                        ssum[li, :, c0:c1] += pr.sum(1)
+                    del pr
+
+            self._tf(kv, feed, S, scorer)
+        Qc = [torch.cat(Qp[li], 0) for li in range(N_LAYERS)]
+        return (ssum if ssum is not None else smax), Qc, torch.cat(qpos)
+
+    @torch.no_grad()
     def _selfstudy(self, kv, S):
         """greedy-generate SELFQ_GEN tokens after SELFQ_TEXT on top of the full cache (cache untouched) -> feed ids"""
         dev = kv[0][0].device
@@ -271,11 +372,13 @@ class KVCompressor:
         self._sq_text = self.tok.decode(out[len(prompt):])[:400]
         return out
 
-    def _am(self, kv, Qc, keep, S, T, nraw, extra=None):
+    def _am(self, kv, Qc, keep, S, T, nraw, extra=None, qpos=None):
         """In place: per (layer, kv-head), optimize the kept entries' K (RoPE'd) and V with Adam so that, for probe
-        queries q, softmax(q C_k^T) C_v ~ softmax(q K^T) V and logsumexp(q C_k^T) ~ logsumexp(q K^T)."""
+        queries q, softmax(q C_k^T) C_v ~ softmax(q K^T) V and logsumexp(q C_k^T) ~ logsumexp(q K^T).
+        qpos: positions the probe queries were RoPE'd at (default: linspace over the single repeat feed S..S+T-1)."""
         dev = keep.device
-        qpos = S + torch.linspace(0, T - 1, Qc[0].shape[0], device=dev).long()
+        if qpos is None:
+            qpos = S + torch.linspace(0, T - 1, Qc[0].shape[0], device=dev).long()
         if extra is not None:                                                 # natural-reading prefill queries
             Qc = [torch.cat([Qc[li], extra[0][li]], 0) for li in range(N_LAYERS)]
             qpos = torch.cat([qpos, extra[1]])
@@ -555,9 +658,13 @@ class KVCompressor:
             N_QCOMP = REFIT_NQ
         if AM:
             N_QCOMP = AM_NQ
+        qpos = None
         try:
             feed = rep + ids[start:]
-            smax, Qc = self._score(kv, feed, S)
+            if SCORER == "chunk":
+                smax, Qc, qpos = self._score_chunks(kv, ids, start, S, N_QCOMP)
+            else:
+                smax, Qc = self._score(kv, feed, S)
         finally:
             N_QCOMP = nq0
         sq_q = None
@@ -610,7 +717,7 @@ class KVCompressor:
                 sq = ([sq_q[li] for li in range(N_LAYERS)], torch.arange(S, S + W2, device=dev))
                 extra = sq if extra is None else ([torch.cat([extra[0][li], sq[0][li]], 0) for li in range(N_LAYERS)],
                                                   torch.cat([extra[1], sq[1]]))
-            amst = self._am(kv, Qc, s >= top[ktot - 1], S, len(feed), nraw, extra)
+            amst = self._am(kv, Qc, s >= top[ktot - 1], S, len(feed), nraw, extra, qpos)
         cos, sin = _rope_cs(torch.arange(S, device=dev), self.inv_freq)
         prev = torch.zeros_like(s, dtype=torch.bool)
         cum = 0.0
