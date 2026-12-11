@@ -3,6 +3,7 @@ from the papers' ideas (not the official repos); see literature/reproduction_sta
 from __future__ import annotations
 
 from methods.lib.compressor import make_compressor
+from methods.lib.xkv import make_compressor as make_xkv
 
 K = lambda b, **kw: dict(k_bits=b, v_bits=b, group=kw.pop("group", 32), residual=kw.pop("residual", 64), **kw)
 
@@ -61,7 +62,19 @@ OFFICIAL_NAMES = ["official_snapkv_r50", "official_snapkv_r25", "official_pyrami
                   "official_snapkv_r60_kivi2", "official_snapkv_r40_kivi2", "official_pyramidkv_r50_kivi2"]
 
 
+XKV = {   # cross-layer SVD (xKV, ICML'26 algorithm); rank_k/rank_v per layer-group, lat_bits = latent quantisation
+    "xkv_g4_r384_576":      dict(group_layers=4, rank_k=384, rank_v=576),
+    "xkv_g4_r256_384":      dict(group_layers=4, rank_k=256, rank_v=384),
+    "xkv_g4_r192_288":      dict(group_layers=4, rank_k=192, rank_v=288),
+    "xkv_g4_r384_576_q8":   dict(group_layers=4, rank_k=384, rank_v=576, lat_bits=8),
+    "xkv_g4_r384_576_q4":   dict(group_layers=4, rank_k=384, rank_v=576, lat_bits=4),
+    "xkv_g4_r256_384_q4":   dict(group_layers=4, rank_k=256, rank_v=384, lat_bits=4),
+}
+
+
 def get(name: str):
     if name in OFFICIAL_NAMES:
         return _official()[name]()
+    if name in XKV:
+        return make_xkv(XKV[name])
     return make_compressor(CONFIGS[name])

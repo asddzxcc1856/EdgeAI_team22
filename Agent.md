@@ -893,3 +893,40 @@ git pull && scripts/compare_results.sh        # 合併所有人的結果；Perfo
 ### 18.5 比賽繳交物
 最終只需要 **`compress.py`**（必須，單檔、僅用比賽允許的套件、離線可執行）與選填的 **`assets.pt`**。
 `framework/submission/policy.py::ALLOWED_IMPORTS` 是 import 白名單的**暫定值**，請依官方允許套件修改。
+
+---
+
+## 19. 搜尋方向與解法探索流程（2026-12 更新；取代 Rule 1 中「等待指定文獻清單」的限制）
+
+### 19.1 每個新解法都要走這個流程（不可跳步）
+1. **找來源**：課程投影片（`EAI_lec8_KV.pptx` 等）、arXiv/HF papers、GitHub 搜尋；優先 **2026 年的 SOTA**。
+2. **先看它在公開 benchmark 上是否真的贏**：讀論文全文，找 RULER / LongBench 的 *壓縮率 vs 準確率* 表，並看它是否在 Qwen3-8B 或 4K–16K 長度測過；
+   在論文自己的比較表裡輸給別人的不實作（`literature/reproduction_status.md` 記錄決策與證據）。
+3. **找官方 repo**（`methods/upstream/repos.tsv` + `scripts/fetch_upstream.sh`，固定 commit）；沒有官方才自行復刻並標 Faithful/Adapted。
+4. **接進 registry**（`methods/registry.py`，官方程式碼走 `methods/adapters/`），用 `framework.benchmark.real_runner` 在 **同一份 RULER 設定**（4K/8K/16K，`--cap-new-tokens 64`）跑，
+   與目前最佳（`submissions/candidates/*` 資料夾名後的 `{CR}_{Performance}`）比；樣本數要足夠（Performance 在 95 附近要多跑題目）。
+5. 贏了才進 `submissions/candidates/<name>/`（`compress.py` + 選用 `assets.pt` + 空的 `{CR}_{Performance}` 標記檔），最佳者放 `submissions/vN/`。
+
+### 19.2 比賽介面的實際規格（已確認，影響解法空間）
+- `class KVCompressor` 必須是 **compress.py 頂層靜態類別**（有 `__init__/compress/decompress`），動態指派會被拒絕。
+- `decompress()` 每層可回傳 **較短的 L（1 ≤ L ≤ seq_len）**，也可附 `mask [1,8,L]`（讓每個 head 保留不同數量，如 Ada-KV）。**不需要 zero-fill**；新 token 的位置編碼沿用原位置。
+  本框架已支援（`kv_loader.generate_from_compressed`；registry 以 `exact=True` 啟用）。
+- 可選 `observe_prefill(layer_idx, hidden_states, queries, keys, values)`：prefill 時看到**完整 query/hidden**，可累積 H2O / KVzip 式的完整注意力統計；目前我們的方法尚未使用。
+- 可選 `assets.pt`（≤100 MiB，預訓練固定參數，如 PCA/codebook/gate）；compress 與 decompress 在不同程序，decompress 只能用序列化物件 + `__init__` 參數，**不可用模型權重運算**。
+- 每 8 小時 3 次繳交；評分流程出錯仍計次 → 上傳前先本機跑完。
+
+### 19.3 目前的搜尋方向（依價值排序，狀態以 `literature/reproduction_status.md` 為準）
+| 方向 | 代表工作 | 為何值得 | 狀態 |
+|---|---|---|---|
+| 量化 + token 選擇混合 | SnapKV/PyramidKV(官方) + KIVI | 目前 4K/8K 最佳（CR≈8–11，Perf≈95–100） | v1 已繳交設定 |
+| 真正的 eviction（變長輸出，不 zero-fill） | 比賽介面支援 | 去掉零向量稀釋注意力，同壓縮率下準確率更高（4K 初測 r40：84.9→88.0） | 已實作 `*_ex` 變體，擴大驗證中 |
+| 跨層低秩（SVD） | **xKV (ICML'26, 官方 abdelfattah-lab/xKV)**、Palu、ShadowKV、HachiWare | 論文宣稱最高約 8× 且不掉準；可再對 latent 量化 | 已實作演算法（`methods/lib/xkv.py`），評估中 |
+| head 異質性 / 逐 head 預算 | DuoAttention、CompressKV、Ada-KV | 用 mask 讓各 head 保留不同數量；官方 repo 已 clone（CompressKV repo 已被 GitHub 停用） | 待做 |
+| 旋轉＋固定 codebook 量化 | TurboQuant、OSCAR、KVarN、SealKV | 無 metadata、2-bit 精度；但 SealKV/TurboQuant 在 Qwen3-8B RULER 的報告顯示 TurboQuant 崩壞、SealKV 需 H100 kernel（純 PyTorch 版記憶體爆） | 降級；OSCAR/KVarN 待查 |
+| 學習式 / query-agnostic eviction | KVzip、Fast KVzip、KVzap、TrimKV、RestoreKV | 2026 SOTA，需訓練 gate 或 hidden states → 可用 `observe_prefill` + `assets.pt` 實現 | 待評估可行性 |
+| transform coding | KVTC (NVIDIA) | 論文 16–20× 且 RULER 近乎無損；無官方碼，需 PCA 校正 → `assets.pt` | 待復刻 |
+
+### 19.4 規則更新
+- 不再等待「指定文獻清單」：依 19.1 的證據法自行搜尋、取捨，但**每個取捨要寫進 reproduction_status.md**（來源、論文數據、決策）。
+- 官方版本與自寫版本都要在同一協定下比；兩者差異在雜訊內時，以官方版本為準。
+- 不得為了排名修改評分標準；本機 `score_answer` 是替代計分器，官方規則出來後只改 `framework/evaluation/generation.py`。

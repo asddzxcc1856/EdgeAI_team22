@@ -33,3 +33,6 @@ blockgtq	https://github.com/JIA-Lab-research/blockgtq	RoPE-Aware Bit Allocation 
 lowram	https://github.com/lowram-model/lowram	LowRAM (arXiv 2611.07025, 2026)	HF papers API
 trimkv	https://github.com/ngocbh/trimkv	TrimKV (arXiv 2605.09649, 2026)	HF papers API
 sealkv	https://github.com/Dao-AILab/sealkv-kv-quant-inference	SealKV (arXiv 2612.02036, 2026)	GitHub search (not linked from HF papers; verify against paper)
+xkv	https://github.com/abdelfattah-lab/xKV	xKV cross-layer SVD (ICML 2026)	GitHub search
+compresskv	https://github.com/TUDa-HWAI-legacy/CompressKV	CompressKV semantic retrieval heads (arXiv 2508.02401)	GitHub search
+palu	https://github.com/shadowpa0327/Palu	Palu low-rank projection (ICLR 2025)	GitHub search

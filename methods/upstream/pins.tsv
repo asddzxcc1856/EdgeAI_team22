@@ -32,3 +32,9 @@ blockgtq	15269bc064b695986d7de9c33127f3632811a332
 lowram	bceca5a3949d74f2ed9802556694dd5bd6b91758
 trimkv	49d2a2951ba12e6431a3986b418ee791b209d7c2
 sealkv	37c72bb1e083e428bd14526ec6256a4110ba7875
+xkv	05d91ecb0d698279aa4220fda5d7a5108036d692
+remote: Repository 'TUDa-HWAI-legacy/CompressKV' is disabled.
+remote: Please ask the owner to check their account.
+fatal: 無法存取 'https://github.com/TUDa-HWAI-legacy/CompressKV/'：The requested URL returned error: 403
+FAIL clone compresskv
+palu	bb22666e2ef96707e8dd21d93fc00146c2e0d615
