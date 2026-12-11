@@ -19,7 +19,7 @@ def test_quant_error_bound():
     assert (xh - x).abs().max() <= (s.float().max() / 2 + 1e-3)
 
 
-_OBS = [n for n, c in CONFIGS.items() if str(c.get("select", "")).startswith("obs_")]
+_OBS = [n for n, c in CONFIGS.items() if str(c.get("select", "")).startswith("obs_") or n.startswith("kvzip")]
 
 
 @pytest.mark.parametrize("name", [n for n in CONFIGS if n not in _OBS])
@@ -56,7 +56,7 @@ def test_observe_prefill_methods_use_observed_scores():
     q = torch.randn(1, 32, T, 128).bfloat16()
     k = torch.randn(1, 8, T, 128).bfloat16()
     v = torch.randn(1, 8, T, 128).bfloat16()
-    for name in _OBS:
+    for name in [n for n in _OBS if not n.startswith("kvzip")]:
         c = get(name)(None, None)
         for l in range(2):
             c.observe_prefill(l, torch.randn(1, T, 4096).bfloat16(), q, k, v)

@@ -116,3 +116,9 @@ PRKV (needs the full token-token attention graph = `observe_prefill`, not suppor
 h2o_r60_kivi2 7.63 / 63.7 (fail), prkv_r60_kivi2 (PageRank-style, adapted) 7.63 / 84.0 (fail), tova_r60_kivi2 7.63 / 98.1, entrokv_r60_kivi2 (adapted) 6.25 / 99.7,
 kvzap_r60_kivi2 (official NVIDIA KVzap-Linear weights, 1.2 MB in methods/kvzap/assets.pt, scores from observe_prefill hidden states) 7.63 / 99.1.
 KVzap-MLP: 302 MB fp32 -> W1 int8 per-row, 72 MiB assets (methods/kvzap_mlp/assets.pt, git-ignored; rebuild from nvidia/KVzap-mlp-Qwen3-8B): kvzapmlp_r60_kivi2 7.63 / 101.3.
+
+## KVzip (re-implemented, methods/lib/kvzip.py) - 2026-12-11
+compress() DOES receive the model (KVCompressor.__init__(model, tokenizer)); token ids are not passed, so they are recovered exactly from layer-0 observe_prefill hidden states
+(nearest neighbour over RMSNorm(embedding); cosine 0.99999, ids identical in test). Repeat-context pass (chunked prefill, max attention over repeat queries and GQA group) costs ~3.8 s at 4K.
+Local RULER 4K (25 q): kvzip_r60_kivi2 CR 7.63 / Perf 88.4 (not eligible), kvzip_r40_kivi2 10.83 / 57.4. Worse than SnapKV here because RULER's question is at the end: a query-agnostic score drops tokens the question needs.
+Not flattened into a single compress.py yet (kvzip.py imports transformers, which is not allowed in the submission).

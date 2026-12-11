@@ -24,13 +24,18 @@ def make_compressor(cfg: dict):
         config = dict(cfg)
 
         def __init__(self, model=None, tokenizer=None):
-            pass
+            self._model, self._tok = model, tokenizer
 
         if sel and sel.startswith("obs_"):
             def observe_prefill(self, layer_idx, hidden_states, queries, keys, values):
                 if not hasattr(self, "_obs"):
                     self._obs = {}
                 with torch.no_grad():
+                    if sel == "obs_kvzip":
+                        if layer_idx == 0:
+                            from . import kvzip
+                            self._ids, self._sim = kvzip.recover_ids(self._model, hidden_states)
+                        return
                     if sel == "obs_kvzapmlp":   # KVzap-MLP (NVIDIA), W1 int8 per-row to fit assets <= 100 MiB
                         if not hasattr(self, "_kz"):
                             import os
@@ -61,6 +66,9 @@ def make_compressor(cfg: dict):
 
         def compress(self, kv, queries, info):
             L, layers = len(kv), []
+            if sel == "obs_kvzip":
+                from . import kvzip
+                self._obs = kvzip.kvzip_scores(self._model, self._tok, self._ids, kv)
             for l, (k, v) in enumerate(kv):
                 T = k.shape[2]
                 entry = {"T": T}
@@ -71,7 +79,8 @@ def make_compressor(cfg: dict):
                         entry["cnt"] = cnt.to(torch.int32)
                         entry["idx"] = idx.to(torch.int16)
                     elif sel.startswith("obs_"):
-                        idx = evict.indices_from_scores(self._obs[l].to(k.device), keep).to(k.device)
+                        idx = (evict.indices_from_scores(self._obs[l].to(k.device), keep, window=128, pool=1) if sel == "obs_kvzip"
+                               else evict.indices_from_scores(self._obs[l].to(k.device), keep)).to(k.device)
                         entry["idx"] = idx.to(torch.int16)
                     elif sel == "chunkkv":
                         idx = evict.chunkkv_indices(queries[l], k, keep).to(k.device)
