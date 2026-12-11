@@ -293,3 +293,16 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - Harness notes for teammates: its `info` lacks input_ids/context_length/query_window (grader spec has them;
   added in the wrapper), its decompress process builds KVCompressor(None, None) (grader passes the model; tc
   __init__ now tolerates None), and separate-process decompress OOMs at 16k on a 24 GB GPU.
+
+## 21:40 CST — sub8 submitted by user (grade pending); push blocked; cross-head + value-norm experiments
+- `git push -u origin Jerry` fails here: the only GitHub credential was a VS Code askpass socket that is gone;
+  no gh CLI. Everything is committed locally (0ac1abd and later); user to push from a logged-in terminal.
+- Cross-head (teammate KVTC idea): per-layer 1024-d PCA vs per-head 128-d, water-filling distortion on calibration
+  text: K gain 3.6–3.9 dB, V 2.7–3.2 dB (≈1.5× fewer bits for equal distortion). methods/xh implements it with
+  union-of-heads token sets (+ per-head masks) — but the union is 56% of tokens vs 16% per head (3.5× more
+  vectors), so the ratio drops to 28×. Dead end with per-head eviction; would need shared token sets, which wreck
+  quality. Assets: tools/build_xh_assets.py (81 MiB, top-512 comps, fp16).
+- Value-norm weighted selection (VNORM 0.5): recon keep10 3-bit test 88.1 → 92.0, but tc keep13 1.5-bit:
+  dev 93.4 → 93.1, test 93.4 → 94.5 → no reliable gain.
+- tc keep16 b160 (76×): dev 95.2, test 94.9. Keep-adaptive (KEEP_ALPHA 0.5): 52× / dev 96.9 / test 96.4 (worse trade).
+- Running: per-layer budgets by density (dense middle layers at 1 bit/dim, sparse at 1.5) and the mirror image.

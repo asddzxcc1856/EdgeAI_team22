@@ -28,6 +28,10 @@ LEN_REF = 16000
 B_MAX = 384
 KEEP_ALPHA = 0.0      # keep fractions scale by (LEN_REF / S) ** KEEP_ALPHA, capped at KEEP_MAX in total
 KEEP_MAX = 0.5
+DENSE_THR = 1.1       # layers whose mean per-head kept fraction exceeds this use DENSE_K/DENSE_V bits per vector
+DENSE_K = 128
+DENSE_V = 128
+VNORM = 0.0           # importance *= ||v||^VNORM (value-norm aware selection)
 ZLIB = False          # zlib the packed code bytes (lossless)
 TIERS = None          # e.g. [(0.05, 256, 256), (0.10, 96, 96)]: (fraction of entries, K bits, V bits), most important
                       # first; None = [(KEEP, K_BUDGET, V_BUDGET)]
@@ -203,11 +207,14 @@ class KVCompressor:
 
     # ------------------------------------------------------------------ coding helpers
     def _alloc(self, var, budget):
-        """var [36, 8, 128] -> integer bits [36, 8, 128], sum = budget per head (greedy water-filling)."""
+        """var [36, 8, 128] -> integer bits [36, 8, 128], sum = budget (int or per-layer list) per head (water-filling)."""
         g = var[..., None] * self.gain                                    # [36, 8, 128, MAXB]
         flat = g.flatten(2)
-        idx = flat.topk(min(budget, flat.shape[-1]), dim=-1).indices
-        sel = torch.zeros_like(flat, dtype=torch.bool).scatter_(-1, idx, True)
+        bl = budget if isinstance(budget, (list, tuple)) else [budget] * N_LAYERS
+        sel = torch.zeros_like(flat, dtype=torch.bool)
+        for li in range(N_LAYERS):
+            idx = flat[li].topk(min(int(bl[li]), flat.shape[-1]), dim=-1).indices
+            sel[li].scatter_(-1, idx, True)
         return sel.view_as(g).sum(-1).to(torch.uint8)
 
     def _encode(self, getX, which, keep_tc, budget):
@@ -281,6 +288,9 @@ class KVCompressor:
         smax, _ = self._score(kv, rep + ids[start:], S)
         torch.cuda.synchronize()
         t1 = time.time()
+        if VNORM:
+            vn = torch.stack([kv[li][1][0].float().norm(dim=-1) for li in range(N_LAYERS)])   # [36, 8, S]
+            smax = smax * vn.pow(VNORM)
         forced = torch.zeros(S, dtype=torch.bool, device=dev)
         forced[:N_SINK] = True
         forced[max(0, S - KEEP_LAST):] = True
@@ -308,8 +318,11 @@ class KVCompressor:
             prev = prev | m
             mt = m.clone()
             mt[..., :nraw] = False
-            ek.append(self._encode(lambda li: kv[li][0][0].float() * cos - _rot_half(kv[li][0][0].float()) * sin, "k", mt, kb))
-            ev.append(self._encode(lambda li: kv[li][1][0].float(), "v", mt, vb))
+            dens = (s >= top[ktot - 1]).float().mean((1, 2)).tolist()           # per-layer kept fraction
+            kbl = [DENSE_K if d > DENSE_THR else kb for d in dens]
+            vbl = [DENSE_V if d > DENSE_THR else vb for d in dens]
+            ek.append(self._encode(lambda li: kv[li][0][0].float() * cos - _rot_half(kv[li][0][0].float()) * sin, "k", mt, kbl))
+            ev.append(self._encode(lambda li: kv[li][1][0].float(), "v", mt, vbl))
             masks.append(_zpack(m))
         keep = prev
         out = {"S": S, "nraw": nraw, "masks": masks,
