@@ -115,4 +115,4 @@ PRKV (needs the full token-token attention graph = `observe_prefill`, not suppor
 ## Update (observe_prefill methods, RULER 4K, 25 q, local stand-in scorer)
 h2o_r60_kivi2 7.63 / 63.7 (fail), prkv_r60_kivi2 (PageRank-style, adapted) 7.63 / 84.0 (fail), tova_r60_kivi2 7.63 / 98.1, entrokv_r60_kivi2 (adapted) 6.25 / 99.7,
 kvzap_r60_kivi2 (official NVIDIA KVzap-Linear weights, 1.2 MB in methods/kvzap/assets.pt, scores from observe_prefill hidden states) 7.63 / 99.1.
-KVzap-MLP (302 MB) exceeds the 100 MiB assets limit. Still not implemented: LKV, KVzip/Fast KVzip (model forward in compress), RocketKV (decode-time), PuzzleKV, true Razor/Duo (offline head profiling).
+KVzap-MLP: 302 MB fp32 -> W1 int8 per-row, 72 MiB assets (methods/kvzap_mlp/assets.pt, git-ignored; rebuild from nvidia/KVzap-mlp-Qwen3-8B): kvzapmlp_r60_kivi2 7.63 / 101.3.

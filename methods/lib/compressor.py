@@ -31,7 +31,18 @@ def make_compressor(cfg: dict):
                 if not hasattr(self, "_obs"):
                     self._obs = {}
                 with torch.no_grad():
-                    if sel == "obs_kvzap":      # KVzap-Linear (NVIDIA): per-KV-head importance = linear(hidden_states)
+                    if sel == "obs_kvzapmlp":   # KVzap-MLP (NVIDIA), W1 int8 per-row to fit assets <= 100 MiB
+                        if not hasattr(self, "_kz"):
+                            import os
+                            d_ = os.path.dirname(os.path.abspath(__file__))
+                            self._kz = torch.load(os.path.join(d_, "assets.pt") if os.path.exists(os.path.join(d_, "assets.pt"))
+                                                  else "methods/kvzap_mlp/assets.pt")
+                        z, x = self._kz, hidden_states[0].float()
+                        dv = x.device
+                        W1 = z["W1q"][layer_idx].to(dv).float() * z["W1s"][layer_idx].to(dv).float()
+                        hdn = torch.nn.functional.gelu(x @ W1.t() + z["b1"][layer_idx].to(dv).float())
+                        self._obs[layer_idx] = (hdn @ z["W2"][layer_idx].to(dv).float().t() + z["b2"][layer_idx].to(dv).float()).t().cpu()
+                    elif sel == "obs_kvzap":      # KVzap-Linear (NVIDIA): per-KV-head importance = linear(hidden_states)
                         if not hasattr(self, "_kz"):
                             import os
                             import os
