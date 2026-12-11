@@ -130,3 +130,8 @@ RULER 4K (25 q): puzzlekv_r16_14 CR 1.65 / 100.0; puzzlekv_r16_14_q4_z 5.90 / 10
 ## Harder local test (RULER 8K, vt/cwe/fwe/qa_1/qa_2/niah_multikey_3/multivalue/multiquery, cap 128 new tokens, ~17 q) - 2026-12-11
 kvtc_a1.0 17.22 / 100.8, kvtc_a1.5 12.45 / 100.7, snapkv_r40_kivi2 11.92 / 100.0, snapkv_r60_kivi2 8.18 / 87.2, kivi_b2_z 5.71 / 98.4.
 SnapKV r40 still does NOT collapse locally (leaderboard: 22.67) -> the gap is not explained by task difficulty/length alone; suspects: question position / multi-question contexts / chat template / long reasoning generation in the hidden set (unverified).
+
+## Fast KVzip (official Qwen3-8B gate weights, int8 q/k projections, methods/fastkvzip/assets.pt 90 MiB) - 2026-12-11
+Gate scoring verified against a verbatim copy of the official `Weight.forward` on the real weights: correlation 0.9999 / 0.9946 / 0.9986 at layers 0 / 7 / 35 (differences = int8 weights + bf16).
+RULER 4K (25 q): fastkvzip_r60_kivi2 7.63 / 63.7, fastkvzip_r40_kivi2 10.83 / 44.6 -> the weak result is not a scoring bug. Differences from the official eval left undone: global non-uniform head budgets across layers (we use uniform per-head top-k), no query-aware tokens.
+Leaderboard (user-reported): v2 = kvtc_a1.5 -> CR 12.41 / Perf 99.91 (eligible). Local KVTC predictions were accurate; local eviction numbers were not (snapkv_r40_kivi2: leaderboard 22.67).
