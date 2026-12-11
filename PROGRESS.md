@@ -134,3 +134,16 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
 | test_ap (held-out, answer prefix) | 80 | 286× | 101.3 | 32 s |
 | dev_ap (answer prefix) | 80 | 249× | 98.5 | 29 s |
 - v9 (no predictive time budget) for reference: 153× / 98.4, 159× / 99.9, 389× / 100, 293× / 98.5, but up to 47 s per sample.
+
+### 12-11 09:10 — First real submission (sub3 = v10): **53.3× @ 23.1** ❌ (team "Edge Edge Edge AI Model")
+- Local prediction was ~150–290× @ 98–100, so this is a protocol mismatch, not ordinary compression loss:
+  locally, even the *unverified* fallback samples score ~95 relative perf.
+- 53× ≈ the ratio of our capped fallback (~54×), so almost every grader sample failed verification, and the
+  answers then came out wrong → the trajectory we verify isn't the one the grader decodes.
+- Leading hypothesis: the cache holds prompt[:-1] (the grader feeds the last prompt token at decode, as in our harness),
+  but `info["input_ids"]` is the **full** prompt (hence the separate `context_length`). v10 assumed `input_ids` == cache
+  tokens, so it re-fed the wrong token, verified a garbage continuation, and fell back everywhere.
+- Fix (v11): if `len(input_ids) > S`, teacher-force `input_ids[S:]` at positions S.. before generating (also covers a
+  kvpress-style "question after compressed context" protocol); if `len == S`, keep the old behaviour.
+- Testing: harness flag `--ids-full` emulates that convention; v10 vs v11 under it, and v11 under both older conventions.
+- Leaderboard now: best passing 34.7× @ 96.0.

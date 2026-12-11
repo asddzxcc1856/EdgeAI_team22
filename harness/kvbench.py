@@ -207,7 +207,7 @@ def run(args, model=None, tok=None):
         torch.cuda.synchronize()
         ts = time.time()
         kv, queries, W = prefill(model, comp_c, pre_ids)
-        info = {"input_ids": pre_ids.clone(), "context_length": S, "query_window": W}
+        info = {"input_ids": (ids if args.ids_full else pre_ids).clone(), "context_length": S, "query_window": W}
         tc = time.time()
         compressed = comp_c.compress(kv, queries, info)
         assert count_hooks(model) == 0, "hooks left after compress"
@@ -265,6 +265,8 @@ def make_parser():
     ap.add_argument("--ids", default="")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--first-token-from-prefill", action="store_true")
+    ap.add_argument("--ids-full", action="store_true",
+                    help="cache = prompt[:-1] but info['input_ids'] = full prompt (grader-convention hypothesis)")
     return ap
 
 

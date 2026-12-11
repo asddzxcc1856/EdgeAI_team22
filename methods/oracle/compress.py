@@ -208,15 +208,18 @@ class KVCompressor:
 
     # ------------------------------------------------------------------ decoding
     @torch.no_grad()
-    def _decode(self, layers, first_tok, start_pos, n_steps, record=None, ref=None, margins=None):
+    def _decode(self, layers, feed, start_pos, n_steps, record=None, ref=None, margins=None):
         """Greedy decode on top of per-layer prompt caches; returns the n_steps produced tokens.
 
-        layers: list of (K [1,8,L,128] bf16, V, mask [1,8,L] or None). Feeds first_tok at start_pos, then the
-        produced tokens. record(li, p[8,L]) gets per-kv-head attention (max over its query heads) to the prompt
+        layers: list of (K [1,8,L,128] bf16, V, mask [1,8,L] or None). Feeds the token(s) `feed` (int or list,
+        teacher-forced) from start_pos on, then the produced tokens. record(li, p[8,L]) gets per-kv-head attention (max over its query heads) to the prompt
         part. ref: stop at the first produced token that differs from ref.
         """
         mdl = self.model.model
         dev = layers[0][0].device
+        feed = [int(feed)] if isinstance(feed, int) else [int(x) for x in feed]
+        nf = len(feed) - 1          # forced steps whose output is not part of the answer
+        n_steps = n_steps + nf      # buffer/loop length
         bufs = []
         for K, V, M in layers:
             L = K.shape[2]
@@ -236,8 +239,10 @@ class KVCompressor:
                 mb = mb.repeat_interleave(GRP, dim=1)[:, :, None, :]
             bufs.append(("buf", kb, vb, mb, None, L))
         out = []
-        tok = first_tok
+        tok = feed[0]
         for t in range(n_steps):
+            if t < len(feed):
+                tok = feed[t]
             pos = start_pos + t
             h = mdl.embed_tokens(torch.tensor([[tok]], device=dev))
             cos, sin = mdl.rotary_emb(h, torch.tensor([[pos]], device=dev))
@@ -282,8 +287,11 @@ class KVCompressor:
                 o = o.transpose(1, 2).reshape(1, 1, N_Q * HD)
                 h = res + att.o_proj(o)
                 h = h + layer.mlp(layer.post_attention_layernorm(h))
+            if t < nf:
+                continue
             logits = self.model.lm_head(mdl.norm(h))[0, -1].float()
             tok = int(logits.argmax())
+            t = t - nf
             if margins is not None:
                 tgt = ref[t] if (ref is not None and t < len(ref)) else tok
                 lt = logits[tgt].clone()
@@ -340,8 +348,13 @@ class KVCompressor:
         S = kv[0][0].shape[2]
         dev = kv[0][0].device
         ids = info["input_ids"][0]
-        # A: first answer token = model prediction at the last prompt position (cache = prompt[:-1])
-        first_tok = self._decode([(k[:, :, :S - 1], v[:, :, :S - 1], None) for k, v in kv], int(ids[-1]), S - 1, 1)[0]
+        if ids.shape[0] > S:
+            # the cache does not cover the whole prompt: decoding will feed the remaining prompt tokens first
+            first_tok = [int(x) for x in ids[S:]]
+        else:
+            # cache covers the prompt: first answer token = model prediction at the last prompt position
+            first_tok = self._decode([(k[:, :, :S - 1], v[:, :, :S - 1], None) for k, v in kv], int(ids[min(S, ids.shape[0]) - 1]),
+                                     S - 1, 1)[0]
         # B: oracle decode on the full cache, recording attention + queries
         smax = torch.zeros(N_LAYERS, N_KV, S, device=dev)
         Qs = [[] for _ in range(N_LAYERS)]
