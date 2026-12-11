@@ -111,3 +111,8 @@ Caveat: the same local protocol said snapkv_r40_kivi2 was fine (RULER 94-100) wh
 ## Still not implemented (reason)
 LKV (no code, needs training), KVzip/Fast KVzip/KVzap (scoring needs a model forward inside compress(); eviction family), RocketKV (stage 1 = SnapKV-like, stage 2 is decode-time sparse attention which cannot be expressed as compress/decompress),
 PRKV (needs the full token-token attention graph = `observe_prefill`, not supported by the local harness yet), PuzzleKV / EntroKV (papers not reviewed, no PDFs), true RazorAttention/DuoAttention (need offline retrieval-head profiling; the unprofiled approximation failed).
+
+## Update (observe_prefill methods, RULER 4K, 25 q, local stand-in scorer)
+h2o_r60_kivi2 7.63 / 63.7 (fail), prkv_r60_kivi2 (PageRank-style, adapted) 7.63 / 84.0 (fail), tova_r60_kivi2 7.63 / 98.1, entrokv_r60_kivi2 (adapted) 6.25 / 99.7,
+kvzap_r60_kivi2 (official NVIDIA KVzap-Linear weights, 1.2 MB in methods/kvzap/assets.pt, scores from observe_prefill hidden states) 7.63 / 99.1.
+KVzap-MLP (302 MB) exceeds the 100 MiB assets limit. Still not implemented: LKV, KVzip/Fast KVzip (model forward in compress), RocketKV (decode-time), PuzzleKV, true Razor/Duo (offline head profiling).

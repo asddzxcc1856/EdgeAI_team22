@@ -31,7 +31,16 @@ def make_compressor(cfg: dict):
                 if not hasattr(self, "_obs"):
                     self._obs = {}
                 with torch.no_grad():
-                    self._obs[layer_idx] = evict.obs_scores(sel[4:], queries, keys).cpu()
+                    if sel == "obs_kvzap":      # KVzap-Linear (NVIDIA): per-KV-head importance = linear(hidden_states)
+                        if not hasattr(self, "_kz"):
+                            import os
+                            self._kz = torch.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kvzap_assets.pt")
+                                                  if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "kvzap_assets.pt"))
+                                                  else "methods/kvzap/assets.pt")
+                        W, b = self._kz["W"][layer_idx].to(hidden_states.device).float(), self._kz["b"][layer_idx].to(hidden_states.device).float()
+                        self._obs[layer_idx] = (hidden_states[0].float() @ W.t() + b).t().cpu()
+                    else:
+                        self._obs[layer_idx] = evict.obs_scores(sel[4:], queries, keys).cpu()
 
         def _layer_ratio(self, l, L):
             if not pyramid or L == 1:
