@@ -125,7 +125,8 @@ class KVCompressor:
         self.model = model
         self.tok = tokenizer
         self.last_stats = None
-        dev = next(model.parameters()).device
+        dev = next(model.parameters()).device if model is not None else torch.device(
+            "cuda" if torch.cuda.is_available() else "cpu")
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ASSETS)
         if not os.path.exists(path):
             path = os.environ.get("TC_ASSETS", path)
@@ -133,8 +134,7 @@ class KVCompressor:
         self.F = {"k": a["Fk"].float(), "v": a["Fv"].float()}            # [36, 8, 128, 128]: y = F (x - mu)
         self.G = {t: torch.linalg.inv(self.F[t].double()).float() for t in "kv"}
         self.mu = {"k": a["mk"].float(), "v": a["mv"].float()}           # [36, 8, 128]
-        cfg = model.config
-        theta = float(getattr(cfg, "rope_theta", 1000000.0))
+        theta = float(getattr(getattr(model, "config", None), "rope_theta", 1000000.0))
         self.inv_freq = 1.0 / (theta ** (torch.arange(0, HD, 2, device=dev, dtype=torch.float32) / HD))
         self.lv, self.mid, self.D = _lloyd_tables(MAXB, dev)
         self.gain = (self.D[:-1] - self.D[1:])                            # [MAXB] gain of the (b+1)-th bit

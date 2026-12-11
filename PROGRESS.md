@@ -278,3 +278,18 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
 | tc keep13 b192 | 78.1× | 93.4 | 93.4 |
 - Remaining tc losses: ruler cwe (4k contexts) and ruler/LongBench QA. Testing a keep fraction that grows for
   short contexts (cheap in the pooled ratio).
+
+## 21:40 CST — head-to-head on the teammates' benchmark (framework.benchmark.real_runner, origin/main)
+Same questions for all three: RULER 4k/8k/16k × 13 tasks × 2 + LongBench 7 tasks × 3, `--cap-new-tokens 64`,
+run via tools/run_team_bench.py (worker script job, team_main worktree). Summary: tools/team_bench_summary.py.
+| set | n | v2 (teammate) | sub6 (recon 13% 3-bit) | sub8 (tc 16% 1.5-bit) |
+|---|---|---|---|---|
+| RULER 4k | 25 | 10.3× / 98.2 | 36.6× / 96.0 | 61.1× / 96.4 |
+| RULER 8k | 26 | 12.7× / 107.4 | 37.2× / 102.3 | 63.7× / 92.5 |
+| RULER 16k | 20 | 14.4× / 100.0 | 37.5× / 101.4 | 64.9× / 94.2 |
+| LongBench | 20 | 12.6× / 112.5 | 37.3× / 112.5 | 64.3× / 100.0 |
+| **all** | 91 | **12.8× / 103.4** | **37.3× / 101.7** | **63.9× / 95.1** |
+- v2 grader: 12.41× / 99.91 → this benchmark reads ~3 points high for v2.
+- Harness notes for teammates: its `info` lacks input_ids/context_length/query_window (grader spec has them;
+  added in the wrapper), its decompress process builds KVCompressor(None, None) (grader passes the model; tc
+  __init__ now tolerates None), and separate-process decompress OOMs at 16k on a 24 GB GPU.
