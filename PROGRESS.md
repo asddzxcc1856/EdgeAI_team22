@@ -235,3 +235,19 @@ Contest: Qwen3-8B, 2026-12-11 00:00 → 2026-12-13 23:59 (CST). 3 submissions pe
   Losses: cwe (1.9→0.5), niah_single_3 (UUIDs), single_1, qa_1. 16k sample end-to-end ≈ 10–19 s on a pro6000.
 - Queued: tiers (more bits on the most important entries, more entries at low bits), b192, b96, keep 10/16/20%.
 - Harness: kvbench runs gc + empty_cache per job; worker survives SystemExit.
+
+## 15:15 CST — tc rate sweep (test first 40, question hidden from compress)
+| variant | ratio | perf |
+|---|---|---|
+| keep13 K192/V192 (b192) | 78.9× | 99.9 |
+| tiers 5%@256 + 10%@96 (t1, 34 samples) | 85.8× | 94.3 |
+| keep13 b128 | 116.7× | 83.2 |
+| keep10 b160 | 121.0× | 82.4 |
+| keep13 K192/V64 | 116.7× | 68.6 |
+| keep13 b96 | 153.6× | 56.9 |
+| keep16 b96 | 126.3× | 46.4 |
+| tiers 4%@320 + 16%@64 (t2) | 83.3× | 64.7 |
+| keep13 K64/V192 (34 samples) | 117.2× | 14.0 |
+- Precision beats coverage (keeping more tokens at fewer bits is worse); K below ~128 bits collapses.
+- Entropy coding checked offline: per-component Lloyd + water-filling is already ≈ ECSQ; zlib adds ~20% → not useful.
+- Next: b160, unweighted-PCA K basis (K metric may undervalue directions), full dev/test of b192 (submission candidate).

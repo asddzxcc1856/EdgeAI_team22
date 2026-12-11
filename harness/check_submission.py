@@ -49,3 +49,11 @@ dst = f"{root}/submissions/{name}"
 os.makedirs(dst, exist_ok=True)
 shutil.copy(src_path, f"{dst}/compress.py")
 print(f"OK: {len(raw)} bytes, imports fine -> {dst}/compress.py")
+asset = os.path.join(os.path.dirname(os.path.abspath(src_path)), "assets.pt")
+if os.path.exists(asset):
+    sz = os.path.getsize(os.path.realpath(asset))
+    if sz > 100 * 1024 * 1024:
+        print(f"FAIL: assets.pt too large: {sz} bytes")
+        sys.exit(1)
+    shutil.copy(os.path.realpath(asset), f"{dst}/assets.pt")
+    print(f"OK: assets.pt {sz / 2**20:.1f} MiB -> {dst}/assets.pt")
