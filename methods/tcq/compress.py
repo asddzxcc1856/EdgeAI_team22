@@ -189,8 +189,9 @@ class KVCompressor:
             path = os.environ.get("TC_ASSETS", path)
         a = torch.load(path, map_location=dev)
         self.F = {"k": a["Fk"].float(), "v": a["Fv"].float()}            # [36, 8, 128, 128]: y = F (x - mu)
-        self.G = {t: torch.linalg.inv(self.F[t].double()).float() for t in "kv"}
-        self.mu = {"k": a["mk"].float(), "v": a["mv"].float()}           # [36, 8, 128]
+        self.F = {t: f.detach() for t, f in self.F.items()}               # assets may carry requires_grad
+        self.G = {t: torch.linalg.inv(self.F[t].double()).float().detach() for t in "kv"}
+        self.mu = {"k": a["mk"].float().detach(), "v": a["mv"].float().detach()}           # [36, 8, 128]
         theta = float(getattr(getattr(model, "config", None), "rope_theta", 1000000.0))
         self.inv_freq = 1.0 / (theta ** (torch.arange(0, HD, 2, device=dev, dtype=torch.float32) / HD))
         self.lv, self.mid, self.D = _lloyd_tables(MAXB, dev)

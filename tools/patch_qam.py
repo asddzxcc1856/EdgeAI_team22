@@ -20,6 +20,12 @@ def rep(old, new):
     s = s.replace(old, new)
 
 
+rep("""        self.G = {t: torch.linalg.inv(self.F[t].double()).float() for t in "kv"}""",
+    """        self.F = {t: f.detach() for t, f in self.F.items()}               # assets may carry requires_grad
+        self.G = {t: torch.linalg.inv(self.F[t].double()).float().detach() for t in "kv"}""")
+rep("""        self.mu = {"k": a["mk"].float(), "v": a["mv"].float()}""",
+    """        self.mu = {"k": a["mk"].float().detach(), "v": a["mv"].float().detach()}""")
+
 rep("AM_KEYS = True ", "AM_QAT = False        # quantization-aware AM (straight-through through the tc quantizer)\nAM_KEYS = True ")
 
 rep("    def _am(self, kv, Qc, keep, S, T, nraw, extra=None, qpos=None):",
