@@ -664,3 +664,11 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - vs tcpc 15% K96/V64 153× / 81.2, 15% K112/V80 129× / 93.8, sub16 99.5× / 103.6 (same 45). Early 12-sample reading
   (85.4) did not hold. Tail: cwe 3.1 vs 6.4, qa_2 3.0 vs 6.0, multivalue 7.75 vs 10, fwe 12.7 vs 15.
 - cwe/fwe are frequency tasks → per-key multiplicity (MASS) is aimed exactly there; told both agents.
+
+## 12-13 01:20 CST — MASS (duplicate entries) gives nothing from probe-learned β; at 7% the loss is coding, not mass
+- tcpf = tcpe + MASS (coding agent): multiplicities cost ~0.05% bytes; AM raises β on only 0.5–4% of entries
+  (mean m ≈ 1.01–1.1); LM metric: 7% K144/V112 coded KL 1.25 → 1.17 (noise). β from evicted-neighbour counts running.
+- Selection-only vs coded at 7% K144/V112: sel+AM KL 0.47, coded 1.25 (15% at same bits codes to ~0.4–0.7).
+  cwe 8k sel 0.017 / coded 0.09; fwe 8k sel 0.10 / coded 3.3 → quantisation of the few kept (AM-moved) vectors.
+- Next: quantisation-aware AM (straight-through fake quant in the AM loop), V-only AM, AM step penalty (coding agent);
+  hard runs queued: 7% K144/V112 with AM_KEYS=False and with AM off.
