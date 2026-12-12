@@ -25,12 +25,12 @@ def fresh(tag):
 
 def digest(dec):
     sums = []
-    for k, v in dec:
-        sums.append([float(k.float().sum()), float(v.float().sum())])
+    for layer in dec:
+        sums.append([float(t.float().sum()) for t in layer])
     h = hashlib.md5()
-    for k, v in dec:
-        h.update(k.contiguous().view(torch.uint8).cpu().numpy().tobytes())
-        h.update(v.contiguous().view(torch.uint8).cpu().numpy().tobytes())
+    for layer in dec:
+        for t in layer:
+            h.update(t.contiguous().view(torch.uint8).cpu().numpy().tobytes())
     return h.hexdigest(), sums
 
 
