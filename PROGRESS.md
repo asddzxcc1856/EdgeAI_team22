@@ -556,3 +556,10 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   15% K112/V80 130× 91.2 · 12% K144/V112 121× 85.1 · 12% K128/V96 138× 90.3. → lower bits at 15% keep is the
   path to 150×; queued 15%/16% K96/V64, 13% K112/V80, 18% K80/V56.
 - cp17 is broken at node level (NODE_FAIL on new jobs) — explains the earlier CUDA crash; not used.
+
+## 12-12 22:20 CST — sub16 = 14.8% keep K144/V112: 100.3×, est 96.7 → recommended 100× upload
+- sub16: hard 97.2 (110) · dev 95.6 (108) · test 97.0 (106) → est 96.7. Code = sub15 except KEEP 0.148 (sub15 passed
+  timing and same-GPU cross-process checks). submissions/sub16_tcpc_un148_k144v112_hbkv (compress aa781706…,
+  assets 272a37e8…).
+- Selection agent: 16→14% losses concentrate on <6k contexts (ruler4096 cwe/fwe/qa_2); testing length-adaptive keep
+  (KEEP_ALPHA) and quantization-aware V refit (QREFIT_V, methods/tcps) at 15% K96/V64.
