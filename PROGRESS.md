@@ -506,3 +506,13 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   reproducing; dev rerun resumes at that sample on another GPU.
 - worker.py: after a failed job, probe CUDA; if the context is dead, mark the job .cudafail and exit (the dead g17c
   worker had failed 5 queued jobs in 0 s each; re-queued).
+
+## 12-12 17:45 CST — sub14 (tcpc, union + per-head bits, 16% keep, 88×) estimates 97.6 → new recommended upload
+- sub14: hard 96.5 (110) · dev 101.5 (108) · test 96.1 (70/106, split across 3 workers, merged by id) → est 97.6.
+  18% keep (79×): hard 94.6 · dev 99.3 (99) · test 106.2 (25) → est 98.7*. 20% keep hard 90.6 (86) — hard-set
+  ordering across keep levels is non-monotone → noise ≥ ±3–4 on hard; dev/test agree sub14 is ≥ sub12b.
+- Crash on cp17: not reproduced on 3090 (graph on/off, identical bytes), 4090 cp15, 4090 cp20, PRO 6000; instrumented
+  repro (tools/tcpc_repro.py) found no non-finite values or out-of-range indices → GPU/driver fault on cp17.
+- Timing: sub14 worst compress+decompress 30–34 s on 4090/PRO 6000, 50 s on 3090 (union adds a scoring pass);
+  5090 expected ≈ 25 s. sub12b worst 26 s.
+- Queued: tcpc union + HB kv at 14% b136 (~100×) and 16% K144/V112 (~94×).
