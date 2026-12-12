@@ -638,3 +638,9 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - Requeued my low-keep/high-bit runs on tcpe (10% K176/V136, 7% K224/V176); queued tcpe at sub16's exact config
   (14.8% K144/V112) on hard to see whether DK_FIX lifts the sub16 tier. Coding agent: byte-matched keep sweep at
   ~150×/~200× on tcpe with the LM metric.
+
+## 12-13 00:20 CST — DK_FIX doesn't lift sub16's tier; few-tokens/high-bits is a wash → target 8th place (>105×)
+- tcpe (DK_FIX) at sub16 config: hard 96.9 vs tcpc 99.3 (80 common) → no gain; sub16f stays.
+- tcpe 10% K176/V136 114× 94.6 · 7% K224/V176 122× 87.4 vs tcpc 15% K128/V96 110× 96.3 (35 common). Buggy tcpc 7%
+  K224 = 69. Fewer tokens at more bits doesn't beat the 15% curve.
+- Board 23:55: 105.2× is 8th, 117.4× 7th. Queued dev/test for 15% K128/V96 (112.6×, hard 90.5) as the 08:00 candidate.
