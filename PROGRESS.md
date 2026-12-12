@@ -525,3 +525,9 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   (~105×, margin above 100×).
 - Selection agent final: union + HB kv POW 0.5/MAX 2.5 best on tc; SELFQ dropped (−1.5, 47 s on 4090).
 - Leaderboard 18:00: 173.4 / 154.3 / 137.3 / 117.4 / 90.3 / 88.9 … (60 passing). 100× would rank ~5th.
+
+## 12-12 20:25 CST — 14% tier stuck at hard ≈ 92 (est ≈ 94); K-heavy budgets are free ratio; trying 15% K144/V112
+- 14% union + HB kv: dev 95.6 · test 96.4 → est 94.2 (hard 92.4). 16% K144/V112 (93.4×): est 95.5.
+- 14% add-ons (hard, full set): AM_IT 100 92.7 vs 92.3 (early +4.5 at 62 samples was noise; AM 7.7 s max on PRO 6000,
+  worst c+d 28.4 s); AM_MAXT 4096 no gain at 62–96 samples; K144/V112 105.4× / 91.7 vs b136 99.4× / 92.3.
+- Running: 15% K144/V112 (~100×) hard/dev/test, 14% K144/V112 (~105×) dev/test.
