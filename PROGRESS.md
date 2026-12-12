@@ -583,3 +583,14 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   new under inference_mode / no_grad / autograd-on → md5 identical to the validated output; decode identical.
 - submissions/sub16f_tcpc_un148_k144v112_hbkv_infmode = sub16 + fix (compress 7588c29d…, assets 272a37e8…),
   same validated numbers: 100.3×, est 96.7. Fix applied to all tcp* methods/variants/subs; agents told (tcpd/tcps).
+
+## 12-12 23:20 CST — token tiers: ~25% fewer bytes at equal attention error (RD harness); DK_FIX → tcpe
+- Coding agent RD harness (10 dev samples, post-AM caches, W_o-projected attention error): plain K/V curve
+  K144/V112 −3.25 dB @ 99× … K96/V64 −2.23 dB @ 155×. TIERS t1 [(0.03,160,112),(0.12,80,52)] (same mean bits as K96/V64)
+  −3.02 dB ≈ the plain curve at ~25% more bytes → ≈ 25% rate saving. Context modelling < 1%; VAT ~3%; ES ~3.5%;
+  TCQ 12–15% but days of work (shelved).
+- DK_FIX (predictor quantization-MSE from model probs, not floored rANS freqs): removes a +13.7 dB layer blow-up on
+  one sample, −0.2–0.5 dB overall, bytes unchanged → methods/tcpe = tcpc + DK_FIX (INFMODE included).
+- Selection agent: QREFIT_V hurts (64 vs 75 at 150×, overfits retrieval); length-adaptive keep no help. At K96 the
+  loss is K precision on retrieval → tiers are the right lever.
+- Queued hard: tcpe t1 / t2 (~146×), t1m (~118×); tcpc t5 [(0.05,160,112),(0.10,64,40)] (selection agent).
