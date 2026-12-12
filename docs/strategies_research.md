@@ -523,3 +523,44 @@ Findings:
   §5.1).
 - Noise: ±3 points per run. The +5.3 at 16% and the 13% union result are each a single run. Confirm them on
   data/dev+test or the grader before relying on them.
+
+### 5.3 Port to methods/tc (chunk scorer + AM)
+
+- Options were added to `methods/tc/compress.py`, all default OFF (SCORER "kvzip" = previous behaviour):
+  - `SCORER="chunk"`, `CHUNK_SZ`, `CHUNK_PREV`, `AGG="max"|"mean"`, `REPEAT_TEXT2`. N_SINK already existed.
+  - The chmeans64 recipe is `SCORER="chunk" AGG="mean" N_SINK=64`.
+- `_score_chunks` returns AM/REFIT probe queries. It samples N_QCOMP queries across the chunk passes, allocated
+  proportionally to each feed's length and spaced linearly within each feed. They keep their true positions
+  (S + offset in the chunk feed), and `_am(..., qpos=)` un-rotates them from those positions instead of the old
+  linspace.
+- Spot check: `tc__chm64` vs `sel__chmeans64` on the first 10 hard ids. Kept fraction and ratio are identical to
+  0.01, 9 of 10 predictions are identical, and the sum is 5.47 vs 5.57.
+  - The tiny differences come from score ties: sel normalised s/max + 1 in fp32, which merges near-equal low scores.
+- AM on top: on 4k contexts, AM val loss goes 0.64 → 0.04 and adds about 8 s (24 GB worker).
+
+Results on hard (110 samples):
+
+| run | keep | bits/vector | ratio | perf | max t_compress at 16k (24 GB worker) |
+|---|---|---|---|---|---|
+| KVzip (k16b512) | 0.16 | 512 | 32.46 | 85.56 | 24.8 s |
+| chunk selection (sel__chmeans64) | 0.16 | 512 | 31.45 | **90.84** | 9.2 s |
+| KVzip + AM (tc__am16b512) | 0.16 | 512 | 32.47 | 89.06 | 23.3 s |
+| chunk + AM (tc__chm64am16) | 0.16 | 512 | 31.45 | 88.19 | 21.9 s |
+| chunk + AM (tc__chm64am12) | 0.12 | 512 | 41.07 | 77.63 | 26.7 s |
+| union + sink, no AM (sel__uscs64k13) | 0.13 | 512 | 38.16 | 88.86 | 39 s |
+| KVzip + AM (tc__am16b192) | 0.16 | 192 | 63.99 | 80.67 | 26.8 s |
+| chunk + AM (tc__chm64am16b192) | 0.16 | 192 | 61.98 | 81.54 | 27.2 s |
+| KVzip + AM (tc__am12b192) | 0.12 | 192 | 84.21 | 81.83 | – |
+
+Findings:
+- **Not additive.** Chunk selection (+5.3) and AM (+3.5) each help at 16%/b512, but together they give +2.6.
+  - On QA tasks, chunk+AM loses the chunk-selection gains: hotpot 3 → 2, qa_1 8 → 7, qa_2 7 → 6.
+  - On cwe, AM helps (3.0 → 4.6).
+- At b192: chunk+AM is 81.5 vs KVzip+AM 80.7, which is within noise.
+- **Chunk selection collapses at 12–13% keep on multi-key needles.** Multikey_3 drops to 2–3 of 6, with or without AM;
+  KVzip+AM keeps them.
+- So for the low-keep, high-ratio regime, KVzip selection (or the union of KVzip and chunk ranks) is the safer
+  base.
+- AM probes in chunk mode come from the chunk reconstruction passes, each attending to its own chunk. These may be a
+  worse AM training distribution than the single whole-context repeat pass. The direct test (not run) is chunk
+  selection + AM probes from the KVzip pass, which costs about 17 s more at 16k.
