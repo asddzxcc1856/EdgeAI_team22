@@ -12,7 +12,7 @@ old_p, new_p = argv[1], argv[2]
 model, tok = globals()["model"], globals()["tok"]
 import kvbench  # noqa: E402
 
-if torch.cuda.get_device_properties(0).total_memory < 40 * 2**30:                  # needs a big card: requeue
+if torch.cuda.get_device_properties(0).total_memory < 20 * 2**30:                  # needs a big card: requeue
     import os
     n = len([f for f in os.listdir(f"{ROOT}/queue") if f.startswith("00_memchk_retry")])
     open(f"{ROOT}/queue/00_memchk_retry{n}.job", "w").write(

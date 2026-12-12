@@ -240,7 +240,9 @@ class _ECSQ:
         T = self.T
         Ln = max(1, -(-N // T))
         flat = torch.full((T * Ln,), self.Qm, dtype=torch.int32, device=dev)  # pad: symbol 0 of table 0
-        flat[:N] = k.to(torch.int32) * self.A + sym.to(torch.int32)
+        for a in range(0, N, 1 << 24):                                   # PATCH_MEM: chunked, no full temps
+            b = min(N, a + (1 << 24))
+            flat[a:b] = k[a:b].to(torch.int32) * self.A + sym[a:b].to(torch.int32)
         flat = flat.view(T, Ln)
         x = torch.full((Ln,), 1 << 16, dtype=torch.long, device=dev)
         out = torch.zeros(Ln * (T + 1), dtype=torch.int32, device=dev)
@@ -820,7 +822,12 @@ class KVCompressor:
         out = []
         for w in "kv":
             if allsym[w]:
-                wd, nn = E.encode(torch.cat(allsym[w]), torch.cat(allk[w]))
+                sy = torch.cat(allsym[w])
+                allsym[w].clear()
+                kk_ = torch.cat(allk[w])
+                allk[w].clear()
+                wd, nn = E.encode(sy, kk_)
+                del sy, kk_
             else:
                 wd = nn = torch.zeros(0, dtype=torch.int16, device=dev)
             out.append({"m": side[w]["m"], "c": side[w]["c"], "d": side[w]["d"], "w": wd, "n": nn})
