@@ -628,3 +628,13 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - Implication: at our operating points the loss is quantisation, not eviction → try fewer tokens at more bits.
   Queued hard: 10% K176/V136 (≈ bytes of 15% K128/V96, 112.6× / 90.5) and 7% K224/V176 (~120×). Coding agent:
   selection-only KL vs KEEP 0.15→0.035 and matched-bytes quantised points at 150×/200×.
+
+## 12-13 00:15 CST — tcpc predictor blows up at high bits (DK bug) → all high-bit work on tcpe
+- Coding agent: tcpc at KEEP 5% K288/V224 → coded KL 14.9 vs selection-only 0.15; 3.5% K384/V320 → 16.3. The DK
+  noise-model bug (negative quantisation MSE when sigma/step > 1.3) dominates at high bits. HEAD_BITS (HB_MAX 2.5)
+  already pushes retrieval heads to ~360 bits/vector in sub16 → sub16's validated numbers include this damage.
+- Forced tokens (64 sinks + 16 recent per head) are a fixed cost: KEEP 3.5% → effective 4.7–5.3%.
+- Selection-only KL (2 samples): ≈ lossless down to ~10% keep, degrading at 7% and below.
+- Requeued my low-keep/high-bit runs on tcpe (10% K176/V136, 7% K224/V176); queued tcpe at sub16's exact config
+  (14.8% K144/V112) on hard to see whether DK_FIX lifts the sub16 tier. Coding agent: byte-matched keep sweep at
+  ~150×/~200× on tcpe with the LM metric.
