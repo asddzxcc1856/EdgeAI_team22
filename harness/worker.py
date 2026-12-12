@@ -56,5 +56,14 @@ while True:
         traceback.print_exc()
         status = "fail"
     print(f"[{name}] END {os.path.basename(job)} status={status} {time.time() - t:.0f}s", flush=True)
+    if status == "fail":  # a dead CUDA context fails every later job in 0 s: give the job back and exit
+        try:
+            import torch
+            (torch.ones(1, device="cuda") + 1).item()
+            torch.cuda.synchronize()
+        except Exception:
+            print(f"[{name}] CUDA context broken -> mark job cudafail and exit", flush=True)
+            os.rename(job, f"{ROOT}/queue/done/{os.path.basename(job)}.cudafail")
+            break
     os.rename(job, f"{ROOT}/queue/done/{os.path.basename(job)}.{status}")
     last = time.time()
