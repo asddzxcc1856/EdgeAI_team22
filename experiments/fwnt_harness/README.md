@@ -2,7 +2,9 @@
 
 This is a standalone copy of the scripts that produced the numbers in `submissions/kvc_std/README.md`, `submissions/kvc_v4/README.md` and `submissions/kvtc2_e30/README.md`. It does not import or change anything under `framework/`.
 
-**Latest:** `submissions/kvtc2_e30` (official 28.51× / 99.61). Its README explains the method (Traditional Chinese). The official grader feeds the question only after `decompress()`, so evaluate with `harness/qa_eval.py` (qa-split). The question-in-prefill results of `run_eval.py` / `team_bench.py` over-rate every question-window eviction method.
+**Latest passing submission:** `submissions/kvtc2_e30` (official 28.51× / 99.61). Its README explains the method (Traditional Chinese).
+
+**Latest failed submission:** `submissions/kvtc3_cu60b35` (official 73.45× / 85.57). It is e30 plus an ECSQ/rANS quantizer, keeping 60% of tokens at 0.35 bit. Its README lists local versus official scores. Local held30 generation Perf mispredicted both cu60b35 and kvtc6_t20b10 (official 51.91× / 87.09), so held30 is no longer used to pick settings. The official grader feeds the question only after `decompress()`, so evaluate with `harness/qa_eval.py` (qa-split). The question-in-prefill results of `run_eval.py` / `team_bench.py` over-rate every question-window eviction method.
 
 All results are **local**: an independent decoder and our own data. They are not official scores.
 
@@ -21,7 +23,9 @@ All results are **local**: an independent decoder and our own data. They are not
 | `harness/make_qa_data.py` | Splits items into context and question (`--from data/heldout.jsonl`) for the qa-split protocol |
 | `harness/qa_eval.py` | qa-split evaluation, the official protocol: only the context is prefilled and compressed; the question and the uncompressed answer are teacher-forced after `decompress()` (dNLL, argmax disagreements), `--gen` also generates and scores. Several codecs share one prefill per sample |
 | `kvtc2/compress.py` | Development version of kvtc2_e30, every setting read from `KVT2_*` environment variables (needs `kvtc2/assets.pt` = `submissions/kvtc2_e30/assets.pt`) |
-| `harness/make_kvtc2_sub.py` | Builds a submission folder from `kvtc2/compress.py` with the settings baked in, and checks the imports |
+| `kvtc3/compress.py` | Development version of kvtc3 (ECSQ + rANS quantizer, same `KVT2_*` settings plus `KVT2_EC`). Needs `kvtc3/assets.pt`, which is the same file as `submissions/kvtc2_e30/assets.pt` |
+| `harness/make_kvtc2_sub.py` | Builds a submission folder from `kvtc2/compress.py` (or `src=kvtc3`) with the settings baked in, and checks the imports |
+| `harness/parse_gen.py` | Computes Perf from `qa_eval --gen` logs with the official formula (100 × Σ score / Σ uncompressed score) and lists the items each codec lost |
 | `harness/make_kvtc2_wv.py` | Optional V-component weights from `W_o` (not used by kvtc2_e30) |
 
 ## Usage

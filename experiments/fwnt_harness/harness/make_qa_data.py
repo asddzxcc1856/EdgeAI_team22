@@ -84,6 +84,8 @@ def main():
     p.add_argument("--max-chars", type=int, default=70000, help="skip LongBench contexts longer than this (~16k tokens)")
     p.add_argument("--min-chars", type=int, default=13000)
     p.add_argument("--from", dest="src", default="", help="convert data/*.jsonl items instead (comma-separated)")
+    p.add_argument("--ruler-root", default=str(EXT / "ruler"), help="dir with {L}/test-00000-of-00001.parquet")
+    p.add_argument("--shuffle", action="store_true", help="shuffle item order (seeded) so partial runs are representative")
     a = p.parse_args()
     out = []
     for src in filter(None, a.src.split(",")):
@@ -94,7 +96,7 @@ def main():
         import pyarrow.parquet as pq
     for spec in filter(None, a.ruler.split(",")):
         L, n = (int(x) for x in spec.split(":"))
-        rows = pq.read_table(EXT / "ruler" / str(L) / "test-00000-of-00001.parquet").to_pylist()
+        rows = pq.read_table(Path(a.ruler_root) / str(L) / "test-00000-of-00001.parquet").to_pylist()
         by = {}
         for i, r in enumerate(rows):
             by.setdefault(r["task"], []).append((i, r))
@@ -123,6 +125,8 @@ def main():
             picked += 1
             if picked >= a.longbench:
                 break
+    if a.shuffle:
+        random.Random(f"qa-{a.seed}-order").shuffle(out)
     with open(a.out, "w", encoding="utf-8") as f:
         for r in out:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
