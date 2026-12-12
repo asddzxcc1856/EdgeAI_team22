@@ -548,3 +548,11 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   first with an offline RD harness.
 - Selection agent: make 10–12% keep hold (per-layer/head keep allocation, coverage floors, AM at low keep), in
   methods/tcps or tcpc variants. tcpc stays frozen (sub14/sub15 use it).
+
+## 12-12 22:05 CST — budget sweep: bits are cheaper than keep; 14.8% keep 100.3× / hard 97.2
+- sub15 same-GPU decode (PRO 6000 → PRO 6000): bit-identical → sub15 fully validated.
+- 14.8% K144/V112: 100.3× / hard 97.2 (110) → dev/test running (sub16 candidate, clears 100× outright).
+- Sweep, 34 common hard samples: 15% K144/V112 99× 94.7 · 15% K128/V96 113× 89.6 · 15% K144/V80 113× 91.4 ·
+  15% K112/V80 130× 91.2 · 12% K144/V112 121× 85.1 · 12% K128/V96 138× 90.3. → lower bits at 15% keep is the
+  path to 150×; queued 15%/16% K96/V64, 13% K112/V80, 18% K80/V56.
+- cp17 is broken at node level (NODE_FAIL on new jobs) — explains the earlier CUDA crash; not used.
