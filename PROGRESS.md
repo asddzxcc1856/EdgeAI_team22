@@ -594,3 +594,10 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - Selection agent: QREFIT_V hurts (64 vs 75 at 150×, overfits retrieval); length-adaptive keep no help. At K96 the
   loss is K precision on retrieval → tiers are the right lever.
 - Queued hard: tcpe t1 / t2 (~146×), t1m (~118×); tcpc t5 [(0.05,160,112),(0.10,64,40)] (selection agent).
+
+## 12-12 23:35 CST — bits should follow importance steeply: 3-tier fC ≈ 160× at −6.2 dB (vs sub16 config −3.25 dB @ 99×)
+- RD harness (coding agent): distortion is dominated by forced tokens (64 sinks + last 16) and the top ~0.5% scored
+  entries. fC = TIERS [(0.0,320,256) forced-only, (0.005,192,136), (0.145,80,52)]: −6.23 dB at 161× (2wiki) vs single
+  tier K96/V64 −1.09 dB at the same bytes; hotpot −6.00 vs −1.56. Forced-only tier alone ≈ half the gain.
+- ES (equal-slope steps) and skipping weak components hurt → dropped. tcpd VAT multi-tier decode bug fixed (tcpd only).
+- Queued hard: tcpe__un64am15fChbkv (01_, ×4) ahead of t1/t2/t1m. Agent will add 1–2 eval8 picks (~150×, ~165×).
