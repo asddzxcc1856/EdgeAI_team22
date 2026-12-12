@@ -601,3 +601,14 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   tier K96/V64 −1.09 dB at the same bytes; hotpot −6.00 vs −1.56. Forced-only tier alone ≈ half the gain.
 - ES (equal-slope steps) and skipping weak components hurt → dropped. tcpd VAT multi-tier decode bug fixed (tcpd only).
 - Queued hard: tcpe__un64am15fChbkv (01_, ×4) ahead of t1/t2/t1m. Agent will add 1–2 eval8 picks (~150×, ~165×).
+
+## 12-12 23:45 CST — tiers fail on hard (RD metric mispredicts bytes and quality); 200× tier jobs parked
+- kvbench hard: t1 141× / 73.7 vs plain tcpc K96/V64 153× / 82.5 (55 common); fC 137× / 61.9, t2 135× / 86.1,
+  t1m 111× / 93.8 vs plain K128/V96 111× / 92.5, K144/V112 98× / 94.6 (15 common).
+  RD harness predicted fC ≈ 160× at −6.2 dB (better than sub16's config) → real bytes 15–20% higher, quality far lower.
+  Coding agent asked to find the cause (bytes/kept-set/HEAD_BITS-per-tier mismatch vs the real path; metric too
+  narrow — W_o error on question+answer queries only).
+- My 200A/B/C/L (all tier-based) parked as .held. Side-info and torch.save container overhead measured: ~3.5% and
+  0.03% → not a lever. Byte share by length (hard): <6k = 25% of samples, 13.6% of bytes.
+- Name collision: an agent's tcpe__un64am200Dhbkv was overwritten by mine (renamed 200L); agents now prefix tags.
+- cp18: added worker g18m (30G fits; 40G requests could not).
