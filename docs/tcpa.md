@@ -1,6 +1,7 @@
 # tcpa: attention-matching compaction + predictive ECSQ coding (submission candidate)
 
-`methods/tcpa` = `methods/tcp` (KVzip selection, tc PCA basis, closed-loop cross-head/V-from-K prediction, ECSQ + rANS)
+`methods/tcpa` = `methods/tcp` (KVzip selection, or optionally chunked KVzip scoring ported from tc: `SCORER`,
+`CHUNK_SZ`, `CHUNK_PREV`, `AGG`, `REPEAT_TEXT2`, default off; tc PCA basis, closed-loop cross-head/V-from-K prediction, ECSQ + rANS)
 plus the attention-matching (AM) machinery from `methods/tc`. AM runs after selection and before encoding, in place on
 `kv`, exactly as in tc. The codec then un-RoPEs the (AM-modified) kept K and codes it as in tcp.
 
@@ -58,23 +59,100 @@ its time was not measured.
 
 ## Hard set (110 samples, `--qa-split`)
 
-**Pending.** The run is queued as `queue/03_tcpa_am16b136.job` and will write `results/hard_tcpa_am16b136.jsonl`.
-At 06:48 it had 9 jobs ahead of it and only 3 workers alive.
+Common samples from `harness/cmp.py`:
 
-When it finishes, compare with:
+| run | ratio | perf |
+|---|---|---|
+| sub8 | 63.98 | 78.14 |
+| tc_chm64am16b192 (tc 1.5 bit, chunk selection + AM, KEEP 0.16) | 61.98 | 81.54 |
+| **tcpa_am16b136** (KVzip selection + AM + predictive ECSQ, KEEP 0.16) | **91.57** | **84.42** |
+| tcpa_c64am16b136 (chunk selection, N_SINK 64, AGG mean) | 88.80 | 81.73 |
+| tcpa_am14b136 | 103.88 | 82.21 |
+| tcpa_am20b136 | 73.98 | 92.44 |
 
-```
-.venv/bin/python harness/cmp.py results/hard_baseline.jsonl results/hard_sub8.jsonl \
-    results/hard_tc_am16b192.jsonl results/hard_tcpa_am16b136.jsonl
-```
+Per-task sums (`harness/bytask.py`):
 
-Expected ratio is about 93 (measured on the longest samples). For reference, tc+AM at KEEP 0.16 with the 1.5-bit
-budget 192 ran at ratio 63.3 and perf 82.7 on its first 49 samples, against sub8 at 63.3 and 83.9.
+| task (n) | sub8 | tc_chm64am16b192 | tcpa_am16b136 | tcpa_c64am16b136 |
+|---|---|---|---|---|
+| lb_2wikimqa_e (8) | 5 | 4 | 6 | 5 |
+| lb_hotpotqa_e (8) | 0 | 2 | 0 | 1 |
+| lb_passage_retrieval_en_e (8) | 5 | 8 | 5 | 8 |
+| lb_triviaqa_e (8) | 8 | 8 | 8 | 8 |
+| ruler_cwe (12) | 3.7 | 1.4 | 6.5 | 5.9 |
+| ruler_fwe (18) | 16.0 | 16.67 | 16.0 | 16.33 |
+| ruler_niah_multikey_3 (6) | 6 | 6 | 6 | 2 |
+| ruler_niah_multivalue (12) | 11.25 | 10.75 | 11.75 | 9.75 |
+| ruler_qa_1 (12) | 5 | 7 | 6 | 7 |
+| ruler_qa_2 (18) | 6 | 5 | 6 | 6 |
+| **total** | 65.95 | 68.82 | **71.25** | 68.98 |
+
+- **Chunk selection does not help tcpa.** On top of AM + predictive coding, `c64` loses 2.7 points against KVzip
+  single-pass selection (81.7 vs 84.4) and gets a 3% lower ratio, because N_SINK 64 forces more entries.
+  - It gains on passage_retrieval and qa_1.
+  - It loses on multikey_3 (2 vs 6) and multivalue.
+  - It does give faster scoring; see Timing below.
+- `tcpa_c64am12b136` was 54/110 at the time of writing, still running on the old code. On the 55 samples it shares with
+  the runs below:
+
+  | run | ratio | perf |
+  |---|---|---|
+  | c64am12 | 111.9 | 65.1 |
+  | c64am16 | 86.8 | 81.7 |
+  | am16b136 | 90.4 | 93.0 |
+  | am16k144v112 (coordinator's K-heavy split) | 95.9 | 92.1 |
+
+  So the K-heavy split gives +6% ratio for −0.9 perf against equal budgets. I did not make a chunk-scorer K-heavy
+  variant, because chunk selection is already behind.
+
+## MAGMA abort fix (commit f6d678c)
+
+- **Symptom:** the worker process died with `magma_queue::setup_ptrArray(): Assertion 'ptrArray__ != NULL'` (exit
+  134) on long samples on 24 GB cards. It happened 5 times on the test, dev, and hard runs.
+- **Cause:** MAGMA's batched Cholesky/solve allocate pointer arrays with raw `cudaMalloc`. They assert-abort instead
+  of raising when PyTorch's caching allocator holds the free memory.
+- **Fix:** every CUDA linalg call in tcpa runs inside a scoped `_Cusolver()` context:
+  - `torch.backends.cuda.preferred_linalg_library("cusolver")`, restored on exit;
+  - covers `inv(F)` at init, the predictor `cholesky` / `cholesky_solve` in both compress and decompress, and the
+    `refit_v` Cholesky.
+
+  cuSOLVER takes its workspaces through PyTorch's allocator, so a shortage is an ordinary, catchable OOM.
+- **Pattern solves** are batched in fixed chunks of `PC_PCHUNK = 32`, and the per-row gather in chunks of 256 rows
+  (48 MiB instead of 192 MiB). Chunk boundaries are the same on both sides.
+- **Verified:**
+  - CPU roundtrip: encoder reconstruction equals decoder reconstruction, and every symbol is consumed.
+  - `tools/tcpa_time.py` with PyTorch's allocator capped at 22.5 GiB to emulate a 24 GB card:
+    - all 72 of 72 chains bit-exact, on the 6 longest 16k test samples back-to-back (PRO 6000, capped) and on 2 of
+      the longest hard samples with the chunk scorer (real 4090, capped);
+    - per-section peak allocated memory, model included: score 20.3 GiB (chunk scorer 19.4), AM 19.7, encode
+      20.9–21.0, decode 18.1–18.3.
+  - kvbench stress on the 10 longest test samples, including the two that follow the crash point: all OK.
+
+## Timing (worst case, 16k tokens)
+
+| setup | scoring | AM | encode | decompress | compress + decompress |
+|---|---|---|---|---|---|
+| `tools/tcpa_time.py`, KVzip scorer, 4090 | 11.0 s | 5.7 s | 5.9 s | 6.0 s | 29.0 s worst |
+| `tools/tcpa_time.py`, chunk scorer, 4090 | 6.6 s (first, cold call 10 s) | 6.4–6.9 s | 5.5 s | 5.1–6.5 s | about 25 s steady, 40.5 s on the first (cold) call |
+
+The chunk scorer is about 4.4 s faster than the single KVzip pass.
+
+Hard runs (harness `t_compress + t_decompress`, 16k samples):
+
+| run | GPU | median | max |
+|---|---|---|---|
+| tcpa_am16b136 | 4090 on cp14 (node shared with a second worker) | 43.5 s | 55.7 s (decode up to 13–15 s) |
+| tcpa_c64am16b136 | 3090 on cp09 | 31.6 s | 33.2 s (decode 3.2 s) |
+
+- The cp14 numbers are inflated by host contention: the same code decodes 16k in 6 s on an unshared 4090. The
+  per-layer predictive chain launches many small kernels, so it is sensitive to CPU and launch speed.
+- An RTX 5090 with a free host should be at or below the 4090 steady-state numbers, about 25–30 s. Not measured.
 
 ## Files
 
 - `methods/tcpa/compress.py`
 - `methods/tcpa/assets.pt` (single merged assets file)
-- `methods/tcpa__am16b136/`: `AM=True AM_NQ=1024 AM_IT=50 AM_LR=0.04 KEEP=0.16 K_BUDGET=V_BUDGET=136`
-- `tools/tcpa_time.py`: worst-case timing with breakdown. Script job:
-  `--script-args "methods/<m>/compress.py <n_longest> [KEY=VAL,...]"`.
+- `methods/tcpa__*`: variants generated with `harness/variant.py`, including `c64am16b136` and `c64am12b136`
+  (`SCORER="chunk" AGG="mean" N_SINK=64 AM=True AM_NQ=1024 AM_IT=50 AM_LR=0.04 K/V 136`, KEEP 0.16 / 0.12).
+- `tools/tcpa_time.py`: worst-case timing with breakdown, the encoder/decoder bit-exact check, per-section peak memory,
+  and an optional allocator cap. Script job:
+  `--script-args "methods/<m>/compress.py <n_longest> <KEY=VAL,...|-> <hard|test|dev> <cap GiB>"`.
