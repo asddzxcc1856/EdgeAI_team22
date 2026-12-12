@@ -612,3 +612,11 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   0.03% → not a lever. Byte share by length (hard): <6k = 25% of samples, 13.6% of bytes.
 - Name collision: an agent's tcpe__un64am200Dhbkv was overwritten by mine (renamed 200L); agents now prefix tags.
 - cp18: added worker g18m (30G fits; 40G requests could not).
+
+## 12-12 23:55 CST — tiers lose at every ratio; leaderboard moved (100× now ≈ #9)
+- 43 common hard: t1m 112× / 90.7 vs plain K128/V96 112× / 94.3, K144/V80 112× / 92.1; t2 137× / 84.5. Remaining
+  tier jobs parked. Coding agent: no tier-path bug; RD bytes mismatch = forced-tier cost on 4k/8k samples (RD dumps
+  were mostly 16k); quality mismatch = W_o metric rewarded bits on sinks. New answer-level metric (teacher-forced
+  KL / top-1 agreement on the greedy trajectory) running.
+- Leaderboard 23:55: 186.5/96.3 · 175.2/95.9 · 172.2/98.5 · 137.3/98.8 · 135.4/99.9 · 123.0/99.97 · 117.4/95.6 ·
+  105.2/95.9 → sub16f (100×) would rank ~9th; >105× → 8th, >117× → 7th.
