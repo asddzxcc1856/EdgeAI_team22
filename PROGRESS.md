@@ -563,3 +563,12 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   assets 272a37e8…).
 - Selection agent: 16→14% losses concentrate on <6k contexts (ruler4096 cwe/fwe/qa_2); testing length-adaptive keep
   (KEEP_ALPHA) and quantization-aware V refit (QREFIT_V, methods/tcps) at 15% K96/V64.
+
+## 12-12 23:05 CST — full-set sweep: quality falls steeply above ~100×; 150× needs a new rate gain
+- Hard, full 110: 14.8% K144/V112 100.3× 97.2 · 15% K144/V112 99.1× 95.5 · 15% K128/V96 112.6× 90.5 ·
+  15% K144/V80 112.4× 88.9 · 15% K112/V80 130.2× 85.0 · 12% K144/V112 121.2× 84.5 · 12% K128/V96 137.5× 81.0.
+  (The 34-sample reading "−3–4 points at 130–138×" was optimistic: it is −10 to −14.)
+- ~150× partial: 15% K96/V64 149× 74 (13 samples) · 13% K112/V80 148× 80 (31) · 18% K80/V56 152× 72 (31);
+  selection agent's QREFIT_V 64 and length-adaptive keep 71 at 13 samples (too early).
+- → with the current coder, 150× is ~20 hard points short. Needs the coding agent's rate saving (tcpd, RD harness
+  running) to land; budget tweaks alone won't get there.
