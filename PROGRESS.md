@@ -487,3 +487,11 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   tc 4-bit union + SELFQ 94.1 vs 90.9.
 - Next: tcpb + union 16% (b136, K144/V112) hard/dev/test → candidate ≈ 89–94×; tcpc = tcpb + HEAD_BITS (coding agent).
 - All workers had exited on the 1-h idle limit while the queue was empty; restarted (idle limit now 4 h).
+
+## 12-12 17:25 CST — union alone at 16% keep doesn't reach 95; per-head bits (tcpc) next
+- tcpb + union 16% b136 (88.8×): hard 88.9 · dev 98.2 (52) · test 91.0 (80) → est 91.7. K144/V112 (94.4×): est 92.3*
+  (partial). The tcpa build of the same config scored hard 91.5; config/union code identical (coder internals only),
+  difference = ~4 borderline answer flips (qa_2, hotpot) → noise, but the 16% tier is clearly below 95.
+- tcpc (tcpb + HEAD_BITS, coding agent, ff50dfb): enc==dec bit-exact, no new side info, bytes +0.9% vs tcpb.
+  16% union + HB kv/v hard running; queued union + HB kv at 18% / 20% (b136).
+- sub12b (74×, est 95.6) remains the recommended upload.
