@@ -539,3 +539,12 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   Encode check OK (PRO 6000); same-GPU decode check queued.
 - Local ratio ≈ grader ratio historically (sub9 50→49.7, sub8 64→64) → expect ≈ 99×.
 - Running: 14.8% keep variant (~100.5×) hard, for a version that clears 100× outright.
+
+## 12-12 21:20 CST — new goal 150× (user): three tracks
+- Bytes ≈ all coded K/V (≈ 1.5M kept vectors × ~128 bits on a 16k sample). 150× needs ≈ 170 bits per kept K+V pair
+  at 15% keep (now 256), or 10% keep at today's bits.
+- Me: budget sweep on hard — 15% K128/V96, K144/V80, K112/V80; 12% K144/V112, K128/V96 (split ×3).
+- Coding agent: methods/tcpd = tcpc + rate savings (inter-token prediction, context-modeled rANS, TCQ/VQ), measured
+  first with an offline RD harness.
+- Selection agent: make 10–12% keep hold (per-layer/head keep allocation, coverage floors, AM at low keep), in
+  methods/tcps or tcpc variants. tcpc stays frozen (sub14/sub15 use it).
