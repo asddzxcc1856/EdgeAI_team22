@@ -644,3 +644,9 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - tcpe 10% K176/V136 114× 94.6 · 7% K224/V176 122× 87.4 vs tcpc 15% K128/V96 110× 96.3 (35 common). Buggy tcpc 7%
   K224 = 69. Fewer tokens at more bits doesn't beat the 15% curve.
 - Board 23:55: 105.2× is 8th, 117.4× 7th. Queued dev/test for 15% K128/V96 (112.6×, hard 90.5) as the 08:00 candidate.
+
+## 12-13 00:40 CST — 112× candidate fails (est 91.3); sub16f stays best
+- tcpc 15% K128/V96 (112.6×): hard 90.5 (110) · dev 90.5 (40) · test 93.7 (73) → est 91.3 → no.
+- Coding agent keep sweep (LM metric, 20 dev): selection+AM near-lossless to ~10% keep; 10% K128/V96 (156×) beats
+  15% K96/V64 (150×) on KL 0.66 vs 1.03 → queued tcpe 10% K128/V96 on hard (needs ~+10 hard points to matter).
+- Queued (low priority) 14.8% K140/V96 (~106.6×, would be 8th) on hard.
