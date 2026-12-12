@@ -78,9 +78,17 @@ SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
 SCORER = "kvzip"      # "kvzip": one repeat pass over the whole context, softmax over the whole cache (default)
                       # "chunk": official-KVzip chunking (methods/sel): per-chunk repeat prompts, scoring softmax over
                       #   sink + own chunk + feed; AM/REFIT probe queries are sampled from the chunk passes
+                      # "union": both passes; score = max of the two global percentile ranks (kvzip max, chunk AGG);
+                      #   AM/REFIT probe queries come from the kvzip pass
 CHUNK_SZ = 2000       # chunk scorer: context tokens per chunk
 CHUNK_PREV = 8        # chunk scorer: tokens of the previous chunk quoted in the chunk prompt
 AGG = "max"           # chunk scorer: "max" | "mean" (sum) of attention over reconstruction queries
+HEAD_BITS = ""        # file (next to compress.py) with per-(layer, kv-head) retrieval importance {"r": [36, 8]}
+                      #   (methods/sel/calib_rheads.py); bits per vector of head h = budget * m_h, m = (r / mean r) **
+HB_POW = 0.5          #   HB_POW clamped to [HB_MIN, HB_MAX], renormalised per sample so the kept-vector-weighted
+HB_MIN = 0.5          #   mean of m is 1 (same total bits)
+HB_MAX = 2.5
+HB_WHICH = "k"        # "k" | "v" | "kv": which of K/V get per-head budgets
 REPEAT_TEXT2 = "\n\nRepeat the part of the previous context exactly, starting with"
 # (sel__chmeans64 = SCORER "chunk", AGG "mean", N_SINK 64)
 # ----------------
@@ -169,6 +177,14 @@ def _fit_levels(X, L, iters):
     return lv, torch.searchsorted(th, X)
 
 
+def _pct_rank(x):
+    """-> global percentile rank of every entry (0 = lowest score, 1 = highest), same shape"""
+    f = x.float().flatten()
+    rk = torch.empty_like(f)
+    rk[torch.argsort(f)] = torch.arange(f.numel(), device=f.device, dtype=torch.float32) / f.numel()
+    return rk.view_as(x)
+
+
 def _nbytes(M, b):
     return (M * b + 7) // 8
 
@@ -194,6 +210,9 @@ class KVCompressor:
         self.inv_freq = 1.0 / (theta ** (torch.arange(0, HD, 2, device=dev, dtype=torch.float32) / HD))
         self.lv, self.mid, self.D = _lloyd_tables(MAXB, dev)
         self.gain = (self.D[:-1] - self.D[1:])                            # [MAXB] gain of the (b+1)-th bit
+        if HEAD_BITS:
+            self.head_r = torch.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), HEAD_BITS),
+                                     map_location=dev)["r"].float()
 
     @torch.no_grad()
     def _score(self, kv, feed, S):
@@ -527,6 +546,12 @@ class KVCompressor:
         """var [36, 8, 128] -> integer bits [36, 8, 128], sum = budget (int or per-layer list) per head (water-filling)."""
         g = var[..., None] * self.gain                                    # [36, 8, 128, MAXB]
         flat = g.flatten(2)
+        if torch.is_tensor(budget):                                       # per-(layer, head) budgets [36, 8]
+            order = flat.argsort(-1, descending=True)
+            rank = torch.empty_like(order)
+            rank.scatter_(-1, order, torch.arange(flat.shape[-1], device=flat.device).expand_as(order))
+            sel = rank < budget.round().long().clamp(0, flat.shape[-1])[..., None]
+            return sel.view_as(g).sum(-1).to(torch.uint8)
         bl = budget if isinstance(budget, (list, tuple)) else [budget] * N_LAYERS
         sel = torch.zeros_like(flat, dtype=torch.bool)
         for li in range(N_LAYERS):
@@ -663,6 +688,11 @@ class KVCompressor:
             feed = rep + ids[start:]
             if SCORER == "chunk":
                 smax, Qc, qpos = self._score_chunks(kv, ids, start, S, N_QCOMP)
+            elif SCORER == "union":
+                smax, Qc = self._score(kv, feed, S)
+                sch, _, _ = self._score_chunks(kv, ids, start, S, 1)
+                smax = torch.maximum(_pct_rank(smax), _pct_rank(sch)) + 1e-6
+                del sch
             else:
                 smax, Qc = self._score(kv, feed, S)
         finally:
@@ -738,6 +768,14 @@ class KVCompressor:
             dens = (s >= top[ktot - 1]).float().mean((1, 2)).tolist()           # per-layer kept fraction
             kbl = [DENSE_K if d > DENSE_THR else kb for d in dens]
             vbl = [DENSE_V if d > DENSE_THR else vb for d in dens]
+            if HEAD_BITS:
+                cnt = mt.sum(-1).float()                                      # [36, 8] coded vectors per head
+                hm = (self.head_r / self.head_r.mean()).clamp_min(1e-6).pow(HB_POW).clamp(HB_MIN, HB_MAX)
+                hm = hm * cnt.sum() / (hm * cnt).sum().clamp_min(1e-9)
+                if "k" in HB_WHICH:
+                    kbl = torch.tensor(kbl, device=dev, dtype=torch.float32)[:, None] * hm
+                if "v" in HB_WHICH:
+                    vbl = torch.tensor(vbl, device=dev, dtype=torch.float32)[:, None] * hm
             ek.append(self._encode(lambda li: kv[li][0][0].float() * cos - _rot_half(kv[li][0][0].float()) * sin, "k", mt, kbl))
             ev.append(self._encode(lambda li: kv[li][1][0].float(), "v", mt, vbl))
             masks.append(_zpack(m))

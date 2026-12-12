@@ -8,5 +8,5 @@ cd /mnt/bapve/thome/mctsai/edge_ai/hackathon/EdgeAI_team22
 export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
 [ -n "$2" ] && export QWEN_PATH="$2"
 echo "host=$(hostname) $(nvidia-smi --query-gpu=name --format=csv,noheader)"; date
-.venv/bin/python harness/worker.py "$1" 3600
+.venv/bin/python harness/worker.py "$1" 14400
 echo "EXIT $?"; date

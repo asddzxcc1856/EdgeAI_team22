@@ -564,3 +564,106 @@ Findings:
 - AM probes in chunk mode come from the chunk reconstruction passes, each attending to its own chunk. These may be a
   worse AM training distribution than the single whole-context repeat pass. The direct test (not run) is chunk
   selection + AM probes from the KVzip pass, which costs about 17 s more at 16k.
+
+### 5.4 QA-failure diagnosis (KVzip 16% selection; methods/sel/diag_qa.py → results/sel_diag_qa.jsonl)
+
+Method:
+- Covers all 46 QA rows of hard (ruler qa_1, qa_2, hotpot, 2wiki).
+- The answer span is the baseline answer (or the ref) located in the context; 41 rows had a match.
+- KVzip 16% global top-k mask.
+- Attention of question + baseline answer, teacher-forced on the full cache, summed over queries and the group.
+
+| group | n | span kept (entries) | span kept in ≥1 head | median score pct of span | q-attention-weighted span kept | kept in top-16 heads (by q-mass on span) |
+|---|---|---|---|---|---|---|
+| all | 41 | 0.168 | 0.66 | 0.53 | 0.65 | 0.71 |
+| baseline correct | 25 | 0.164 | 0.64 | 0.53 | 0.69 | 0.76 |
+| tcpa-16% fails, tc 4-bit (sqb512) correct | 7 | 0.147 | 0.62 | 0.50 | **0.72** | **0.76** |
+| tc 4-bit also fails | 3 | 0.135 | 0.57 | 0.50 | 0.60 | 0.69 |
+
+Diagnosis:
+- **KVzip does not favour answer spans.** They are kept at the chance rate (16%), with a median score percentile of
+  0.5. What it keeps well are the heads the question uses: 70–76% of the question's attention on the span lands
+  on kept entries.
+- **The tcpa QA losses are mostly coding precision, not selection.**
+  - In 7 of the 9 tcpa failures, the span is kept as well as in passing samples, and tc 4-bit (b512) with the
+    *same* selection answers correctly.
+  - Same-selection runs show the bit-budget effect:
+
+    | sample | b512 | b192 / b136 |
+    |---|---|---|
+    | hotpot_29 | Karakoram | **Karokoram** |
+    | hotpot_107 | Sunflower County | **Sunflower** |
+    | hotpot_272 | 2002 Winter Olympics | **2002** |
+    | qa_1_1562 | Tancred | **Raimbaud** |
+    | qa_2_4468 | Martha Coolidge | **Hugh Jackman** |
+    | qa_1_1608 | problem instance | **input string** |
+
+    hotpot is 3/3 at b512 and 0/3 at b192 and b136.
+  - The errors are near-copies and wrong-entity retrievals.
+  - K precision matters most: tc k30 with K 512 / V 96 bits keeps hotpot 3/3 and qa_1 7. K 96 / V 512 gives
+    hotpot 2 and qa_1 4.
+- **Real selection misses** are qa_1_1817 ("Los Angeles": q-weighted span kept 0.30) and qa_2_4339. These fail at
+  every budget.
+- **Score-tiered bits** (`tc__am16t192`: top 4% of entries at 384 bits, the other 12% at 128, average 192; with AM)
+  score 81.95 vs 80.67 for flat 192 (`tc__am16b192`), which is noise-level.
+  - QA tasks each gain about +1: 2wiki, passage, qa_1, qa_2.
+  - cwe goes 1.5 → 0, and hotpot stays 0/3.
+  - The answer spans sit at median scores, so they land in the 128-bit tier; tiering by KVzip score does not target
+    them.
+
+#### 5.4.1 Fixes at b192 + AM (tc, 16% keep; ref `tc__am16b192` = 80.67 at 64.0x)
+
+| variant | ratio | perf | QA deltas vs ref | max t_compress at 16k |
+|---|---|---|---|---|
+| score-tiered bits (`tc__am16t192`) | 61.97 | 81.95 | +1 2wiki/passage/qa_1/qa_2, cwe −1.5 | – |
+| self-study selection (`tc__am16ssw1b192`, SELFQ_GEN 200, W 1) | 63.98 | 83.08 | hotpot +1, qa_1 −1, cwe +1.2 | 24.2 s |
+| **union selection (`tc__un64am16b192`)** | **62.00** | **88.19** | **hotpot +2, passage +2, 2wiki +1, qa_1 +1** | **21.5 s (RTX PRO 6000 Blackwell)** |
+| chunk selection + AM, chunk-pass probes (`tc__chm64am16b192`, §5.3) | 61.98 | 81.54 | – | 27.2 s (4090-class) |
+
+The union variant sets `SCORER="union" AGG="mean" N_SINK=64`:
+- Score = max of the global percentile ranks of the KVzip max-score and the chunked-KVzip sum-score.
+- AM probes come from the KVzip pass.
+- Gain: +7.5 points at the same bits, with ratio −3% from the 64 forced sink tokens.
+- At b192 this closes most of the gap to tc 4-bit (b512, 90.94).
+- Compress at 16k: KVzip pass + chunk pass + AM. Mean 18.2 s and max 21.5 s on an RTX PRO 6000 Blackwell (≈5090);
+  expect about 30 s on a 4090.
+
+Contrast with §5.3: chunk selection with probes from the chunk passes was not additive with AM. Taking the AM probes
+from the single repeat pass, and keeping the KVzip ranks in the union for the needles, makes them additive.
+
+#### 5.4.2 Per-head bit budgets from a retrieval-head profile (HEAD_BITS)
+
+Calibration (`methods/sel/calib_rheads.py`, script job, args "4 8"):
+- 96 fresh rows sampled with `harness/prep_data`, disjoint from dev/test/dev_ap/test_ap/hard:
+  - ruler qa_1/qa_2/niah_multikey_2/3/multivalue/multiquery/vt × 3 lengths × 4;
+  - LB hotpot/2wiki/trivia/multifieldqa/qasper × 8.
+- 79 rows had the gold answer verbatim in the context.
+- For each row: teacher-force question + gold answer on the full context cache. r[l, h] = mean over the group's
+  queries of the attention mass on the answer span, averaged over rows.
+- Output: `methods/sel/rheads.pt` = {"r": float [36, 8], "n": 79, "by_task": {...}}, 288 floats.
+- Retrieval mass is concentrated:
+  - top (layer, head) pairs: (19,6) .049, (22,5) .045, (29,2) .045, (13,3) .044, (29,3) .044, (24,5) .043, (15,2) .042,
+    (21,2) .038;
+  - the mean is about 0.006.
+
+Use (tc options `HEAD_BITS="rheads.pt"`, `HB_POW=0.5`, `HB_MIN=0.5`, `HB_MAX=2.5`, `HB_WHICH="k"|"v"|"kv"`):
+- m = clamp((r / mean r) ** HB_POW, HB_MIN, HB_MAX).
+- Per sample and tier, renormalise m so that sum_h m_h · n_h = sum_h n_h, where n_h is the number of coded
+  (kept, non-raw) vectors of head h. Total bits are unchanged.
+- Per-head budget b_h = budget · m_h. It replaces the per-layer budget in `_alloc`: water-filling with a
+  different number of bits per head, i.e. the top-b_h of that head's 128 × MAXB marginal gains.
+- The decoder is unchanged because per-component bit widths are stored.
+- **tcpa port.** The same applies wherever tcpa turns a bits-per-vector budget into per-component widths.
+  - Multiply the (layer, head) budget by m_h, renormalised by that head's kept count.
+  - Ship r (288 floats) in assets.
+- Results at b192 + AM, 16% keep, 108 common rows; ref `tc__am16b192` 81.41:
+
+  | variant | perf | per task |
+  |---|---|---|
+  | K only (`tc__am16hbk192`) | 83.01 | noise |
+  | K+V (`tc__am16hbkv192`) | 86.83 | cwe +3.3, hotpot +2, qa_2 +2, fwe +0.7 |
+  | | | 2wiki −1, qa_1 −1, multivalue −1.5 |
+
+  - K+V is mixed: positive overall but not a clean QA fix (cwe is the noisiest task).
+  - Union selection (§5.4.1) is the cleaner win, 87.90 on the same rows.
+  - Union + head bits (`tc__un64am16hbkv192`) and V-only (`tc__am16hbv192`) are running.
