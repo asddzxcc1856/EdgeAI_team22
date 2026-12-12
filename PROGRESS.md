@@ -672,3 +672,12 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   cwe 8k sel 0.017 / coded 0.09; fwe 8k sel 0.10 / coded 3.3 → quantisation of the few kept (AM-moved) vectors.
 - Next: quantisation-aware AM (straight-through fake quant in the AM loop), V-only AM, AM step penalty (coding agent);
   hard runs queued: 7% K144/V112 with AM_KEYS=False and with AM off.
+
+## 12-13 01:35 CST — sub16f graded 100× @ 93.65 (FAIL; estimate 96.7 overshot by 3)
+- Graded: sub8 87.0 (hard 78.1) · v2 99.9 (hard 94.8, dev 102.9, test 101.1) · sub9 93.3 (hard 89.8) · sub16f 93.65
+  (hard 97.2, dev 95.6, test 97.0). The grader has 30 questions → ±3.3 per question; a ~96–97%-faithful method can
+  land 92–100. Passing reliably needs true quality ≈ 98–99.
+- LM metric: at 15% keep selection is ~lossless (KL 0.03–0.05); quantisation is the error (K144/V112 KL 0.4–0.7).
+  → safe candidate = same keep, more bits: tcpe 15% K176/V144 (~79×) — hard/dev/test (split) + infmode check queued
+  at top priority. sub14 (88×, est 97.3) is validated and patched but has the same quality profile as sub16f.
+- Both agents hit the 5-h rate limit at 01:25 (reset 02:00).
