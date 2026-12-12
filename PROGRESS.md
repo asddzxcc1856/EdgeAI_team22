@@ -531,3 +531,11 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - 14% add-ons (hard, full set): AM_IT 100 92.7 vs 92.3 (early +4.5 at 62 samples was noise; AM 7.7 s max on PRO 6000,
   worst c+d 28.4 s); AM_MAXT 4096 no gain at 62–96 samples; K144/V112 105.4× / 91.7 vs b136 99.4× / 92.3.
 - Running: 15% K144/V112 (~100×) hard/dev/test, 14% K144/V112 (~105×) dev/test.
+
+## 12-12 21:10 CST — sub15 = 15% keep K144/V112 union + HB kv: 99.1×, est 95.7 (the "100×" candidate)
+- sub15: hard 95.5 (110) · dev 95.4 (108) · test 96.4 (106) → est 95.7 (est overshot sub9 by ~1 → ~94.7–95.7).
+  Packaged: submissions/sub15_tcpc_un15_k144v112_hbkv (compress 807a16be…, assets 272a37e8… = tcpc assets).
+  Worst compress+decompress: 24–26 s PRO 6000 (Blackwell, as 5090), 31.6 s 4090, 47–54 s 3090 / shared cp14.
+  Encode check OK (PRO 6000); same-GPU decode check queued.
+- Local ratio ≈ grader ratio historically (sub9 50→49.7, sub8 64→64) → expect ≈ 99×.
+- Running: 14.8% keep variant (~100.5×) hard, for a version that clears 100× outright.
