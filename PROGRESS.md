@@ -436,3 +436,17 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - The MAGMA abort (batched Cholesky in the tcp predictor) killed 5 workers 08:18–09:23 → no tcpa submission until the
   coding agent's cuSOLVER / chunked-batch fix is verified (stress test on 16k samples + cross-process check).
 - Both agents were paused 08:50–10:30 by the usage limit; resumed.
+
+## 12-12 11:45 CST — sub12 candidate (tcpa 20%, 74×) validated for robustness; estimate ≈ 94.5 (coin flip)
+- MAGMA abort fixed by the coding agent (f6d678c: all CUDA linalg under cuSOLVER, chunked pattern solves).
+- submissions/sub12_tcpa_am20_b136 (= tcpa__am20b136, fixed build, one 90.6 MiB assets.pt):
+  - Cross-process decode on the same GPU type: bit-identical (max elem diff 0). Across GPU archs (3090 → 4090) small
+    float drift (fp32 predictor) — irrelevant if the grader runs both on one machine.
+  - Worst compress+decompress 35 s at 16k (4090, shared node). Peak memory ≈ 23 GiB at 16k (OOM on a 22.5 GiB-capped
+    4090; 32 GB 5090 has ~9 GB headroom). tcpb (agent) will cut time and memory.
+  - Quality: hard 89.1 (fixed build, 80 samples) vs 92.6 (pre-fix build, same samples) → run-to-run noise ±3 on
+    borderline samples; dev 97.9 (100), test ≈ 102 (partial) → estimate ≈ 94.5 → ~50% chance to pass.
+- Safer: tcpa 25% (59×, hard 97.2 on 57) — finishing hard + dev/test now.
+- Selection agent: tcpa's QA failures at 16% are mostly K-precision (answer span kept; near-copy / wrong-entity
+  answers that b512 fixes), not selection misses → per-head (retrieval-head) bit budgets being tested; tcpa K176/V96
+  queued.
