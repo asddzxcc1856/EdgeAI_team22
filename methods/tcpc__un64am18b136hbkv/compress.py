@@ -62,8 +62,8 @@ from transformers.models.qwen3.modeling_qwen3 import apply_rotary_pos_emb
 
 # ---- config ----
 KEEP = 0.18
-K_BUDGET = 160       # bits per kept K vector (model rate; actual coded size is reported)
-V_BUDGET = 160
+K_BUDGET = 136       # bits per kept K vector (model rate; actual coded size is reported)
+V_BUDGET = 136
 LEN_ALPHA = 0.0       # budgets scale by (LEN_REF / S) ** LEN_ALPHA (short contexts are cheap in the pooled ratio)
 LEN_REF = 16000
 B_MAX = 384
