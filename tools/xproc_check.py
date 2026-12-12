@@ -50,15 +50,30 @@ if phase == "enc":
         torch.save(c, f"{OUT}/c{i}.pt")
         del c
         c = torch.load(f"{OUT}/c{i}.pt", weights_only=False)
-        h, sums = digest(fresh(f"d{i}").decompress(c))
+        dref = fresh(f"d{i}").decompress(c)
+        h, sums = digest(dref)
+        torch.save([tuple(t.cpu() for t in layer) for layer in dref], f"{OUT}/d{i}.pt")
+        del dref
         meta.append({"i": i, "id": r.get("id"), "S": ids.shape[1], "md5": h, "sums": sums, "gpu": dev_name})
         print(f"enc {i} {r.get('id')} S={ids.shape[1]} md5={h} gpu={dev_name}", flush=True)
     json.dump(meta, open(f"{OUT}/meta.json", "w"))
 else:
     meta = json.load(open(f"{OUT}/meta.json"))
+    if len(argv) > 3 and argv[3] == "samegpu" and meta[0]["gpu"] != dev_name:
+        n = len([f for f in os.listdir(f"{ROOT}/queue") if f.startswith("00_xdec_retry")])
+        open(f"{ROOT}/queue/00_xdec_retry{n}.job", "w").write(
+            f"--method script:tools/xproc_check.py --script-args 'dec {path} samegpu' --out /dev/null")
+        print(f"dec: on {dev_name}, need {meta[0]['gpu']} -> requeued", flush=True)
+        meta = []
     for m in meta:
         c = torch.load(f"{OUT}/c{m['i']}.pt", weights_only=False)
-        h, sums = digest(fresh(f"x{m['i']}").decompress(c))
+        dec = fresh(f"x{m['i']}").decompress(c)
+        h, sums = digest(dec)
+        ref = torch.load(f"{OUT}/d{m['i']}.pt", weights_only=False) if os.path.exists(f"{OUT}/d{m['i']}.pt") else None
+        if ref is not None:
+            mx = max(float((a.float() - b.to(a.device).float()).abs().max()) for la, lb in zip(dec, ref) for a, b in zip(la[:2], lb[:2]))
+            sc = max(float(b.float().abs().max()) for lb in ref for b in lb[:2])
+            print(f"   max |elem diff| {mx:.4g} (max |value| {sc:.4g})", flush=True)
         md = max(abs(a - b) for x, y in zip(sums, m["sums"]) for a, b in zip(x, y))
         print(f"dec {m['i']} {m['id']} enc_gpu={m['gpu']} dec_gpu={dev_name} identical={h == m['md5']} "
               f"max_layer_sum_diff={md:.4g}", flush=True)
