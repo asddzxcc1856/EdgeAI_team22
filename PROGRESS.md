@@ -450,3 +450,15 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - Selection agent: tcpa's QA failures at 16% are mostly K-precision (answer span kept; near-copy / wrong-entity
   answers that b512 fixes), not selection misses → per-head (retrieval-head) bit budgets being tested; tcpa K176/V96
   queued.
+
+## 12-12 12:35 CST — K-heavy budgets and union selection both help tcpa; memory patch; sub13 (25%) packaged
+- Selection agent: union selection (rank-max of KVzip-max and chunked-KVzip-mean, 64-token sink, AM probes from the
+  KVzip pass) + AM at tc b192: 88.2 vs 80.7 (hotpot 0→2, passage 6→8). Ported to tcpa (SCORER="union").
+- tcpa hard (110): 16% K144/V112 97.2× / 88.7 · K176/V96 91.4× / 87.8 · b136 91.6× / 84.4;
+  20% K144/V112 78.6× / 91.9 · b136 74.0× / 92.4 (91.2 on the fixed-build rerun).
+  union 20% b136 (36 samples): 94.9 vs 89.6 KVzip. Running: union + K144/V112 at 16/18/20%.
+- tools/patch_tcpa_mem.py (chunked rANS symbol packing, early free): byte-identical output (md5 equal, 2 old runs +
+  1 new), peak 21.6 → 20.4 GiB at 16k/20% keep. Applied to tcpa, all variants, sub12, sub13. tcpa 25% had OOM'd on
+  uncapped 24 GB 4090s; rerunning.
+- sub12 estimate (estimate.py): 94.6 (fixed build) / 95.3 (pre-fix build); sub9's estimate overshot by ~1 → likely
+  ~94. sub13 = tcpa 25% (59×) packaged as the safer pass; validation running.
