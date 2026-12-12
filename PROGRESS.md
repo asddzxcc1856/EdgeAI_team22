@@ -650,3 +650,12 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - Coding agent keep sweep (LM metric, 20 dev): selection+AM near-lossless to ~10% keep; 10% K128/V96 (156×) beats
   15% K96/V64 (150×) on KL 0.66 vs 1.03 → queued tcpe 10% K128/V96 on hard (needs ~+10 hard points to matter).
 - Queued (low priority) 14.8% K140/V96 (~106.6×, would be 8th) on hard.
+
+## 12-13 00:55 CST — 200× route: 7% keep at K144/V112 + fix the selection tail (per-key mass via duplicates)
+- From the LM keep sweep: answers need coded quality ≈ K144/V112 (sub16's level, KL ≲ 0.4). At 200× that fits only at
+  ~7% keep (incl. 80 forced tokens/head). Selection+AM at 7%: median KL 0.017 (fine), mean 0.32 (tail breaks).
+- Decompress returns a compacted (K, V, mask) cache of any length → duplicating a kept entry n times adds log n to
+  its logit for every query = per-key mass bias β (evicted neighbours' mass) at ~0 bytes. Coding agent: methods/tcpf
+  = tcpe + MASS (learnable β in AM, rounded to multiplicities, stored per kept vector, decoder repeats).
+- Selection agent: diagnose/fix the 7% selection tail (option-only tcpe variants, tag "s").
+- Baseline queued: tcpe__un64am07k144v112hbkv on hard (~190×).
