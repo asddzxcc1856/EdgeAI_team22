@@ -97,6 +97,8 @@ SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
 SCORER = "kvzip"      # "kvzip": one repeat pass over the whole context, softmax over the whole cache (default)
                       # "chunk": official-KVzip chunking (methods/sel): per-chunk repeat prompts, scoring softmax over
                       #   sink + own chunk + feed; AM/REFIT probe queries are sampled from the chunk passes
+                      # "union": both passes; score = max of the two global percentile ranks (kvzip max, chunk AGG);
+                      #   AM/REFIT probe queries come from the kvzip pass (methods/tc, selection agent §5.4.1)
 CHUNK_SZ = 2000       # chunk scorer: context tokens per chunk
 CHUNK_PREV = 8        # chunk scorer: tokens of the previous chunk quoted in the chunk prompt
 AGG = "max"           # chunk scorer: "max" | "mean" (sum) of attention over reconstruction queries
@@ -138,6 +140,14 @@ def _zunpack(z, S, dev):
     bits = ((by.to(torch.int32)[:, None] >> torch.arange(8, device=dev, dtype=torch.int32)) & 1).flatten()
     return bits[:N_LAYERS * N_KV * S].view(N_LAYERS, N_KV, S).bool()
 
+
+
+def _pct_rank(x):
+    """-> global percentile rank of every entry (0 = lowest score, 1 = highest), same shape"""
+    f = x.float().flatten()
+    rk = torch.empty_like(f)
+    rk[torch.argsort(f)] = torch.arange(f.numel(), device=f.device, dtype=torch.float32) / f.numel()
+    return rk.view_as(x)
 
 
 class _Cusolver:
@@ -858,6 +868,11 @@ class KVCompressor:
             feed = rep + ids[start:]
             if SCORER == "chunk":
                 smax, Qc, qpos = self._score_chunks(kv, ids, start, S, N_QCOMP)
+            elif SCORER == "union":
+                smax, Qc = self._score(kv, feed, S)
+                sch, _, _ = self._score_chunks(kv, ids, start, S, 1)
+                smax = torch.maximum(_pct_rank(smax), _pct_rank(sch)) + 1e-6
+                del sch
             else:
                 smax, Qc = self._score(kv, feed, S)
         finally:
