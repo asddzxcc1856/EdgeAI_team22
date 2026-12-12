@@ -379,7 +379,7 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   markers. Question-aware compression is NOT available; the top teams' gain must come from elsewhere.
 - Attention-mass duplication (repeat kept entries ~1/mass): 77.9 vs 85.6 (4-bit), 76.0 vs 83.5 (1.5-bit) → dropped.
 
-## 12-12 06:30 CST — attention-matching compaction (AM) +5.6 at 16% keep; agents: chunked selection +5, predictive coding +17%
+## 12-12 06:00 CST — attention-matching compaction (AM) +5.6 at 16% keep; agents: chunked selection +5, predictive coding +17%
 - AM (methods/tc, `AM=True`; after KVzip selection, before coding): per (layer, head), Adam-optimize the kept K
   (RoPE'd) and V so that, for ~1000 probe queries (the repeat-prompt queries re-rotated to generation positions,
   10% held out), softmax-attention outputs and log-mass over the kept set match the full cache. Raw sink entries
@@ -395,7 +395,7 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - Running: AM + 1.5-bit (tc) at 10/12/16% keep; AM with prefill queries / self-study probes (model generates Q&A
   about the context; its queries as extra probes).
 
-## 12-12 07:30 CST — AM with real coding: same quality at ~1.55× the ratio
+## 12-12 06:55 CST — AM with real coding: same quality at ~1.55× the ratio
 - Hard set (110): AM + tc 1.5 bit: 10% keep 100.1× / 77.9 · 12% 84.2× / 81.8 · 16% 63.9× / 85.3 (71 samples; sub8
   81.5 on the same) · 4-bit 16% 32.4× / 90.7. sub8 (no AM) 64.0× / 78.1 → AM at 100× ≈ sub8 at 64×.
 - Coding still costs ~5 points on top of AM at 16% (90.7 → 85.3) → quantization-aware AM (`AM_QAT`, tools/patch_qam.py,
@@ -406,7 +406,7 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - Cluster: the 12-h limit killed both PRO 6000 workers (node now reserved); added 4 workers on cp09/13/16 (3090,
   slow NFS → ~45 min model load).
 
-## 12-12 09:20 CST — tcpa (AM + predictive ECSQ coding) @16%: ~91× at hard ≈ 94 (partial) — first ~100×-class candidate
+## 12-12 08:10 CST — tcpa (AM + predictive ECSQ coding) @16%: ~91× at hard ≈ 94 (partial) — first ~100×-class candidate
 - tcpa__am16b136 (KVzip 16% + AM + tcp coder, budget 136): 68 samples 91.2× / 94.1 vs AM + tc 1.5-bit 63.9× / 86.3,
   sub8 63.8× / 86.1, AM 4-bit 32.4× / 92.1. cwe fully preserved (6.5 vs 6.4 uncompressed).
 - AM + tc's water-filling Lloyd coder destroys cwe (am25b160: cwe 0.9 vs 3.2 without AM; overall 85.1 vs 91.3), but AM +
@@ -415,3 +415,15 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - tcpa at 10% keep: 136× but cwe collapses (0.5) → keep floor for cwe is between 10 and 16%. Running 12/14%, b120,
   K144/V112, chunk-scorer variants (coding agent), and dev/test for the estimator.
 - Chunk selection + AM (tc, 4-bit): 86.4 vs AM alone 90.2 (99 samples) — not additive.
+
+## 12-12 08:50 CST — tcpa@16%: dev 100.5 but hard 86.5 (QA losses) → est. ≈ 93, not yet a pass; MAGMA abort found
+- tcpa__am16b136: dev (108) 91.8× / 100.5 (sub8 config 97.0) · hard (101) 91.6× / 86.5 (AM 4-bit 90.4, sub8 79.5).
+  Losses are QA under 16% keep: ruler qa_1 6/12 (10 uncompressed), hotpot 0/8 (3), qa_2 6/18 (8); cwe preserved.
+  Estimator ≈ (86.5 + ~100)/2 ≈ 93 → like sub9 (93.3) → likely below 95.
+- tcpa at 10% keep: 136× but cwe 0.5 → collapse. Pass candidates running: tcpa keep 20% / 25% (≈73× / 58×),
+  tcpa + prefill-query probes (AM_SELFQ=1024; on tc 4-bit it gave 90.9 vs 89.1, gains on QA).
+- Selection agent: chunk + AM not additive (16%: 88.2 vs chunk 90.8 / AM 89.1; 12%: 77.6). New task: diagnose the QA
+  failures (selection miss vs reconstruction) and fix (self-study scoring, rank unions, span selection).
+- BUG: tcpa aborted a worker on a 16k test sample: MAGMA batched linalg alloc failure (`magma_queue::setup_ptrArray`
+  assertion → process abort, not an exception). Coding agent fixing (cusolver / chunked batches) before any
+  submission. sub11 package is on hold until then.
