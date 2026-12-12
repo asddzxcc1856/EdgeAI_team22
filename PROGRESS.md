@@ -405,3 +405,13 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   predictive coding + AM (coding agent; one 90.6 MiB assets.pt; worst case 29 s compress+decompress on a 4090).
 - Cluster: the 12-h limit killed both PRO 6000 workers (node now reserved); added 4 workers on cp09/13/16 (3090,
   slow NFS → ~45 min model load).
+
+## 12-12 09:20 CST — tcpa (AM + predictive ECSQ coding) @16%: ~91× at hard ≈ 94 (partial) — first ~100×-class candidate
+- tcpa__am16b136 (KVzip 16% + AM + tcp coder, budget 136): 68 samples 91.2× / 94.1 vs AM + tc 1.5-bit 63.9× / 86.3,
+  sub8 63.8× / 86.1, AM 4-bit 32.4× / 92.1. cwe fully preserved (6.5 vs 6.4 uncompressed).
+- AM + tc's water-filling Lloyd coder destroys cwe (am25b160: cwe 0.9 vs 3.2 without AM; overall 85.1 vs 91.3), but AM +
+  tcpa's entropy-coded uniform quantizer keeps it → the AM adjustments survive only a fine-grained coder. tc-based AM
+  candidates dropped.
+- tcpa at 10% keep: 136× but cwe collapses (0.5) → keep floor for cwe is between 10 and 16%. Running 12/14%, b120,
+  K144/V112, chunk-scorer variants (coding agent), and dev/test for the estimator.
+- Chunk selection + AM (tc, 4-bit): 86.4 vs AM alone 90.2 (99 samples) — not additive.
