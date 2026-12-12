@@ -427,3 +427,12 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - BUG: tcpa aborted a worker on a 16k test sample: MAGMA batched linalg alloc failure (`magma_queue::setup_ptrArray`
   assertion → process abort, not an exception). Coding agent fixing (cusolver / chunked batches) before any
   submission. sub11 package is on hold until then.
+
+## 12-12 10:50 CST — tcpa @20% keep: 74.0× / hard 92.4 (110) → first candidate likely to pass at high ratio
+- tcpa (KVzip + AM + predictive ECSQ, budget 136), hard set, 110 samples:
+  14% 103.9× / 82.2 · 16% 91.6× / 84.4 · **20% 74.0× / 92.4** · 25% 59.2× / 97.2 (57 samples) ·
+  chunk-scorer 16% 88.8× / 81.7 (worse). sub9 (tc 25% 1.25 bit) 49.4× / 89.8 → grader 93.3.
+- 20%: qa_1 9/12, qa_2 7/8-equiv, passage 8/8, cwe 5.1 (sub9 config 3.2) — QA losses mostly gone.
+- The MAGMA abort (batched Cholesky in the tcp predictor) killed 5 workers 08:18–09:23 → no tcpa submission until the
+  coding agent's cuSOLVER / chunked-batch fix is verified (stress test on 16k samples + cross-process check).
+- Both agents were paused 08:50–10:30 by the usage limit; resumed.
