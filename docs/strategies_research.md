@@ -667,3 +667,49 @@ Use (tc options `HEAD_BITS="rheads.pt"`, `HB_POW=0.5`, `HB_MIN=0.5`, `HB_MAX=2.5
   - K+V is mixed: positive overall but not a clean QA fix (cwe is the noisiest task).
   - Union selection (§5.4.1) is the cleaner win, 87.90 on the same rows.
   - Union + head bits (`tc__un64am16hbkv192`) and V-only (`tc__am16hbv192`) are running.
+
+#### 5.4.3 Follow-ups (hard, 110)
+
+| run | ratio | perf | vs | max t_compress at 16k |
+|---|---|---|---|---|
+| tc union 4-bit + SELFQ (`tc__un64am16sqb512`) | 31.46 | **94.14** | `tc__am16sqb512` 90.94 | 34.8 s on RTX 4090 |
+| tcpa union 16% b136 (coordinator run) | 88.8 | **91.47** | KVzip 84.42 at 91.6 | – |
+| tc HEAD_BITS at b192, no union: v | – | 87.50 | ref 80.67 | – |
+| tc HEAD_BITS at b192, no union: kv | – | 85.96 | ref 80.67 | – |
+| tc HEAD_BITS at b192, no union: k | – | 82.23 | ref 80.67 | – |
+| union + HEAD_BITS kv (`tc__un64am16hbkv192`) | – | 89.89 | union 88.19 | – |
+
+Detail on the 4-bit union run: the gain is mostly cwe (3.0 → 5.7) and passage (+1), with qa_1 −1. Its 34.8 s max is
+right at the 35 s target on a 4090; the KVzip and chunk passes plus AM with 1024 SELFQ probes dominate.
+
+Queued next, all at union b192 + AM:
+- HB v (`tc__un64am16hbv192`);
+- HB v with HB_POW 1 / HB_MAX 4 (`tc__un64am16hbvp1192`);
+- HB kv with HB_POW 1 / HB_MAX 4 (`tc__un64am16hbkvp1192`, pending a slot);
+- union + AM_SELFQ 1024 (`tc__un64am16sqb192`).
+
+#### 5.4.4 Union + HEAD_BITS / SELFQ combos at b192 + AM (hard, 110; all at 62.0x)
+
+| variant | perf | Δ vs union | per-task notes |
+|---|---|---|---|
+| union (`tc__un64am16b192`) | 88.19 | – | – |
+| **union + HB kv, POW 0.5 / MAX 2.5 (`tc__un64am16hbkv192`)** | **89.89** | +1.7 | hotpot +2, qa_2 +3, 2wiki −1, qa_1 −1, cwe −1.4 |
+| union + HB kv, POW 1 / MAX 4 (`tc__un64am16hbkvp1192`) | 88.27 | +0.1 | hotpot +2, qa_2 +3, 2wiki −2, qa_1 −2 |
+| union + HB v, POW 0.5 (`tc__un64am16hbv192`) | 86.20 | −2.0 | – |
+| union + HB v, POW 1 / MAX 4 (`tc__un64am16hbvp1192`) | 84.79 | −3.4 | – |
+| union + AM_SELFQ 1024 (`tc__un64am16sqb192`) | 86.73 | −1.5 | qa_1 −2, qa_2 −1, cwe +1.1 |
+
+Timing note: union + AM_SELFQ 1024 at b192 took a max of 47.3 s (mean 37.0 s) at 16k on an RTX 4090, over the 35 s
+target.
+
+Conclusions:
+- At b192 on tc, union + HB kv at the mild profile (POW 0.5) is the best combo. All deltas over union alone are
+  inside the noise, but the per-task pattern is the same in every HB-kv run (with and without union, both profile
+  strengths):
+  - gains: hotpot, qa_2 (multi-hop / entity lookup);
+  - losses: 2wiki, qa_1.
+- Stronger profiles (POW 1, MAX 4) and V-only are worse.
+- On tcpc (b136) the coordinator measured HB kv at +7.6 (96.5 vs 88.9), which is consistent with per-head
+  reallocation mattering more at lower rates.
+- AM_SELFQ does not help at b192 (unlike at 4-bit, +3.2) and pushes compress time over budget. Do not carry it into
+  tcpc at b136.
