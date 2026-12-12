@@ -516,3 +516,12 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - Timing: sub14 worst compress+decompress 30–34 s on 4090/PRO 6000, 50 s on 3090 (union adds a scoring pass);
   5090 expected ≈ 25 s. sub12b worst 26 s.
 - Queued: tcpc union + HB kv at 14% b136 (~100×) and 16% K144/V112 (~94×).
+
+## 12-12 19:25 CST — 100× tier: tcpc 14% keep 99.5× / hard 92.4; sub14 fully validated
+- sub14 cross-process decode (3090 → 3090): bit-identical on 3 samples. Validation complete; user waiting for 100×.
+- tcpc union + HB kv hard (110): 14% b136 99.5× / 92.4 (tcpa KVzip 14%: 103.9× / 82.2); 16% K144/V112 93.4× / 94.5;
+  16% b136 88.1× / 96.5; 18% 79.0× / 94.6; 20% 71.7× / 93.1 → all tiers 92–96.5 on hard (noise band).
+- Running: dev/test (split in halves over 7 workers) for 14% b136 and 16% K144/V112; queued hard for 14% K144/V112
+  (~105×, margin above 100×).
+- Selection agent final: union + HB kv POW 0.5/MAX 2.5 best on tc; SELFQ dropped (−1.5, 47 s on 4090).
+- Leaderboard 18:00: 173.4 / 154.3 / 137.3 / 117.4 / 90.3 / 88.9 … (60 passing). 100× would rank ~5th.
