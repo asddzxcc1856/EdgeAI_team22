@@ -572,3 +572,14 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   selection agent's QREFIT_V 64 and length-adaptive keep 71 at 13 samples (too early).
 - → with the current coder, 150× is ~20 hard points short. Needs the coding agent's rate saving (tcpd, RD harness
   running) to land; budget tweaks alone won't get there.
+
+## 12-12 23:10 CST — sub15 failed on the grader: compress() RuntimeError at AM backward → fixed (sub16f)
+- User submitted sub15 by accident; grader: "compress() 執行時發生 RuntimeError（compress.py 第 682 行）" = `L.backward()`
+  in _am. Cause: the grader calls compress() under torch.inference_mode(); enable_grad() can't override it, so the
+  AM loss has no graph. Our harness (and framework/benchmark compress_worker) use no_grad / plain grad → never seen.
+  All AM builds (sub12–sub16) were affected; earlier graded subs had no AM.
+- Fix tools/patch_infmode.py: AM optimisation inside torch.inference_mode(False)+enable_grad on .clone()d inputs.
+  tools/infmode_check.py (4090, ruler4096_fwe_1478, prefill in inference mode): old → same RuntimeError;
+  new under inference_mode / no_grad / autograd-on → md5 identical to the validated output; decode identical.
+- submissions/sub16f_tcpc_un148_k144v112_hbkv_infmode = sub16 + fix (compress 7588c29d…, assets 272a37e8…),
+  same validated numbers: 100.3×, est 96.7. Fix applied to all tcp* methods/variants/subs; agents told (tcpd/tcps).
