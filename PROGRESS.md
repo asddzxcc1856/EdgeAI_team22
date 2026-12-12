@@ -620,3 +620,11 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   KL / top-1 agreement on the greedy trajectory) running.
 - Leaderboard 23:55: 186.5/96.3 · 175.2/95.9 · 172.2/98.5 · 137.3/98.8 · 135.4/99.9 · 123.0/99.97 · 117.4/95.6 ·
   105.2/95.9 → sub16f (100×) would rank ~9th; >105× → 8th, >117× → 7th.
+
+## 12-13 00:05 CST — answer-level metric: selection is ~lossless, quantisation is the error → test few-tokens/high-bits
+- Coding agent LM metric (teacher-forced KL on the full-cache greedy answer, 10 dev): selection+AM only KL 0.03–0.05;
+  K144/V112 0.39/0.72 (short/long), K128/V96 0.42/0.67 (knee), K96/V64 0.97/2.27, fC 0.82/2.29, t2 0.66/2.41.
+  Tiers: no advantage → stopped. DK_FIX: not resolvable at answer level (kept in tcpe, no slot spent on it).
+- Implication: at our operating points the loss is quantisation, not eviction → try fewer tokens at more bits.
+  Queued hard: 10% K176/V136 (≈ bytes of 15% K128/V96, 112.6× / 90.5) and 7% K224/V176 (~120×). Coding agent:
+  selection-only KL vs KEEP 0.15→0.035 and matched-bytes quantised points at 150×/200×.
