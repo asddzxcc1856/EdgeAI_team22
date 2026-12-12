@@ -90,6 +90,7 @@ K_LO = -48            # components with sigma/step < 2^(K_LO/NSUB) are not coded
 LANE_T = 4096         # rANS symbols per lane
 PC_RANK = 384         # rank of the predictor factor model used (<= stored rank)
 PC_KX = True          # predict K of head h from decoded K of heads < h (same token, kept)
+PC_PCHUNK = 32        # availability patterns per batched Cholesky call (cuSOLVER; fixed so encoder == decoder)
 PC_V = "kx"           # V predictor inputs: "kx" (K of all kept heads + V of heads < h), "x" (V of heads < h), "k" (own K), "none"
 REPEAT_TEXT = "\n\nRepeat the previous context exactly."
 SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
@@ -137,6 +138,19 @@ def _zunpack(z, S, dev):
     bits = ((by.to(torch.int32)[:, None] >> torch.arange(8, device=dev, dtype=torch.int32)) & 1).flatten()
     return bits[:N_LAYERS * N_KV * S].view(N_LAYERS, N_KV, S).bool()
 
+
+
+class _Cusolver:
+    """Scope cuSOLVER for CUDA linalg. MAGMA's batched routines allocate their pointer arrays with raw cudaMalloc
+    and abort the process (assert, not an exception) when the caching allocator holds the free memory; cuSOLVER
+    workspaces go through PyTorch's allocator."""
+
+    def __enter__(self):
+        self.prev = torch.backends.cuda.preferred_linalg_library()
+        torch.backends.cuda.preferred_linalg_library("cusolver")
+
+    def __exit__(self, *a):
+        torch.backends.cuda.preferred_linalg_library(self.prev)
 
 class _ECSQ:
     def __init__(self, dev, theta=THETA, nsub=NSUB, k_lo=K_LO, k_hi=K_HI, tail=TAIL, lane_t=LANE_T):
@@ -299,7 +313,8 @@ class KVCompressor:
             path = os.environ.get("TC_ASSETS", path)
         a = torch.load(path, map_location=dev)
         self.F = {"k": a["Fk"].float(), "v": a["Fv"].float()}            # [36, 8, 128, 128]: y = F (x - mu)
-        self.G = {t: torch.linalg.inv(self.F[t].double()).float() for t in "kv"}
+        with _Cusolver():
+            self.G = {t: torch.linalg.inv(self.F[t].double()).float() for t in "kv"}
         self.mu = {"k": a["mk"].float(), "v": a["mv"].float()}           # [36, 8, 128]
         theta = float(getattr(getattr(model, "config", None), "rope_theta", 1000000.0))
         self.inv_freq = 1.0 / (theta ** (torch.arange(0, HD, 2, device=dev, dtype=torch.float32) / HD))
@@ -615,8 +630,9 @@ class KVCompressor:
                 VI = V[I]
                 rhs = W.T @ O + lam * VI
                 try:
-                    L = torch.linalg.cholesky(A)
-                    Vn = torch.cholesky_solve(rhs, L)
+                    with _Cusolver():
+                        L = torch.linalg.cholesky(A)
+                        Vn = torch.cholesky_solve(rhs, L)
                 except RuntimeError:
                     continue
                 kv[li][1][0, h, I] = Vn.to(kv[li][1].dtype)
@@ -697,10 +713,14 @@ class KVCompressor:
         bm = ((pids[:, None] >> torch.arange(len(srcs), device=dev)) & 1).float()
         Mm = torch.einsum("pb,bij->pij", bm, G) + torch.diag(1.0 / ev)
         Ut = U[tb:tb + HD] * d[tb:tb + HD, None]
-        A = torch.cholesky_solve(Ut.T.expand(Mm.shape[0], -1, -1).contiguous(),
-                                 torch.linalg.cholesky(Mm))                      # [P, R, 128] (pattern 0: z = 0)
-        for c in range(0, n, 1024):
-            pred[c:c + 1024] = torch.bmm(z[c:c + 1024, None], A[inv[c:c + 1024]])[:, 0]
+        A = torch.empty(Mm.shape[0], R, HD, device=dev)                          # [P, R, 128] (pattern 0: z = 0)
+        with _Cusolver():
+            for p0 in range(0, Mm.shape[0], PC_PCHUNK):                       # fixed chunks: same on both sides
+                p1 = min(Mm.shape[0], p0 + PC_PCHUNK)
+                A[p0:p1] = torch.cholesky_solve(Ut.T.expand(p1 - p0, -1, -1).contiguous(),
+                                                torch.linalg.cholesky(Mm[p0:p1]))
+        for c in range(0, n, 256):                                             # gathered A: 256 x R x 128 fp32 = 48 MiB
+            pred[c:c + 256] = torch.bmm(z[c:c + 256, None], A[inv[c:c + 256]])[:, 0]
         return pred
 
     def _pc_blk(self, li, base, nz):
