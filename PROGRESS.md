@@ -495,3 +495,14 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
 - tcpc (tcpb + HEAD_BITS, coding agent, ff50dfb): enc==dec bit-exact, no new side info, bytes +0.9% vs tcpb.
   16% union + HB kv/v hard running; queued union + HB kv at 18% / 20% (b136).
 - sub12b (74×, est 95.6) remains the recommended upload.
+
+## 12-12 17:20 CST — tcpc per-head bits: hard 96.5 @ 88× at 16% keep (sub14 candidate) — but one CUDA crash
+- (Correction: the previous entry's "17:25" header should read ~16:45.)
+- tcpc union + HEAD_BITS kv, KEEP 0.16 b136: hard 96.5 (110) @ 88.1× vs tcpb union 88.9 @ 88.8×, sub12b 93.5 @ 74×.
+  Gains: cwe, qa_2, niah; 2wiki −1. Packaged as submissions/sub14_tcpc_un16_hbkv (assets 272a37e8…, 90.6 MiB,
+  includes rheads).
+- Dev run crashed after 29 samples on cp17 4090: "CUDA error: unspecified launch failure" (async; surfaced at
+  linalg.cholesky in _pc_pred), presumably at dev ruler16384_vt_4813 — which tcpb/sub12b passed. Coding agent
+  reproducing; dev rerun resumes at that sample on another GPU.
+- worker.py: after a failed job, probe CUDA; if the context is dead, mark the job .cudafail and exit (the dead g17c
+  worker had failed 5 queued jobs in 0 s each; re-queued).
