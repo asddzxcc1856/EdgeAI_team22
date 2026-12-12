@@ -468,3 +468,11 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   hard 89.3 on 96). 20% vs 25% keep are indistinguishable at hard-set noise (±3, single-sample flips) → sub12 dominates.
 - sub12 = submissions/sub12_tcpa_am20_b136/{compress.py md5 9be34572…, assets.pt md5 d213c9b3…, 90.6 MiB}.
   Expected grader ≈ 94–95 (≈ 40–50% to clear 95) at 74× (would be #3 on the board).
+
+## 12-12 13:15 CST — tcpb (sync-free tcpa) → sub12b candidate
+- Coding agent: tcpa's coder did ~3000 GPU→host syncs per decode → 5–10 s decodes on shared nodes. tcpb (per-layer
+  _plan, pattern GEMM, CUDA-graph rANS, grouped K+V streams, triangular solves): worst compress+decompress at 16k
+  23.9 s vs 32.7 s (shared 4090), 18.8 vs 21.4 s (uncontended), decode 1.5–2.1 s; peak 19.9 GiB even at KEEP 0.25.
+  Enc==dec bit-exact; payload differs from tcpa by float rounding only (rel 1e-5). 10 longest test samples:
+  10/10 at 74.9×, max 30.6 s (sub12/tcpa on cp14: max 50.3 s).
+- submissions/sub12b_tcpb_am20_b136 = tcpb with sub12's settings; hard/dev/test + cross-process check queued.
