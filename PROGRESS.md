@@ -451,7 +451,7 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   answers that b512 fixes), not selection misses → per-head (retrieval-head) bit budgets being tested; tcpa K176/V96
   queued.
 
-## 12-12 12:35 CST — K-heavy budgets and union selection both help tcpa; memory patch; sub13 (25%) packaged
+## 12-12 12:20 CST — K-heavy budgets and union selection both help tcpa; memory patch; sub13 (25%) packaged
 - Selection agent: union selection (rank-max of KVzip-max and chunked-KVzip-mean, 64-token sink, AM probes from the
   KVzip pass) + AM at tc b192: 88.2 vs 80.7 (hotpot 0→2, passage 6→8). Ported to tcpa (SCORER="union").
 - tcpa hard (110): 16% K144/V112 97.2× / 88.7 · K176/V96 91.4× / 87.8 · b136 91.6× / 84.4;
@@ -462,3 +462,9 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   uncapped 24 GB 4090s; rerunning.
 - sub12 estimate (estimate.py): 94.6 (fixed build) / 95.3 (pre-fix build); sub9's estimate overshot by ~1 → likely
   ~94. sub13 = tcpa 25% (59×) packaged as the safer pass; validation running.
+
+## 12-12 12:30 CST — recommendation: submit sub12 (74×); sub13 (25%) dropped
+- Estimates: sub12 94.7 (fixed-build hard 91.2) / 95.4 (pre-fix hard 92.4); sub13 (59.7×) 94.8* (partial dev/test,
+  hard 89.3 on 96). 20% vs 25% keep are indistinguishable at hard-set noise (±3, single-sample flips) → sub12 dominates.
+- sub12 = submissions/sub12_tcpa_am20_b136/{compress.py md5 9be34572…, assets.pt md5 d213c9b3…, 90.6 MiB}.
+  Expected grader ≈ 94–95 (≈ 40–50% to clear 95) at 74× (would be #3 on the board).
