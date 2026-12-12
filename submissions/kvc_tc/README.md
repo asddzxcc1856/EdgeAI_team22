@@ -24,8 +24,10 @@ kvc_std codec (K 3-bit). Results stay correct, only less compressed.
 
 ## Results
 
-**Official leaderboard:** not submitted yet. Note that this eviction format (shorter L, the same count in every
-head, no mask) has not been verified on the official decoder either (see kvc_std).
+**Official leaderboard:** `kvc_tc_k20` scored **41.19× / 30.08** (not eligible). The official grader feeds the
+question only after `decompress()`, so the window queries this method ranks tokens with do not contain the question.
+**Do not submit kvc_std or kvc_tc\*.** Use `submissions/kvtc2_e30` (official 28.51× / 99.61), which ranks tokens
+without the question.
 
 **Local runs (NOT official).** Two processes, LZMA on. Qwen3-8B is offloaded on an RTX 5070 Ti. CR / Perf:
 

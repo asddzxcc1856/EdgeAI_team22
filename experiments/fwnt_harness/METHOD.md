@@ -2,6 +2,10 @@
 
 > 對象：本隊成員與課程助教。說明 `compress.py`（第一版提交）怎麼做、為什麼這樣做、實驗結果與風險，並附上每個設計所依據的來源。
 
+> **更新（2026-12-12）：** 官方 grader 是在 `decompress()` 之後才餵問題，所以本文件中用 question window 挑 token 的方法（v4、std、tc）在官方都失效。例如 `kvc_tc_k20` 官方只有 41.19× / 30.08。
+>
+> 目前最好的是 `submissions/kvtc2_e30`（官方 28.51× / 99.61）：v2 KVTC 加上不看問題的 KVzip 式重要性分層與 eviction。作法見該資料夾的 README。
+
 ## 1. 題目重點（我們的理解）
 
 - 模型與資料：Qwen3-8B（bf16，36 層、8 個 KV head、head_dim 128、GQA 32 個 query head、QK-norm、RoPE θ=1e6），長文 QA，prompt 4k–16k tokens，`enable_thinking=False`，greedy decode，以不分大小寫的字串比對計分。

@@ -1,6 +1,8 @@
-# fwnt harness: local evaluation used for kvc_std and kvc_v4
+# fwnt harness: local evaluation used for kvc_std, kvc_v4 and kvtc2_e30
 
-This is a standalone copy of the scripts that produced the numbers in `submissions/kvc_std/README.md` and `submissions/kvc_v4/README.md`. It does not import or change anything under `framework/`.
+This is a standalone copy of the scripts that produced the numbers in `submissions/kvc_std/README.md`, `submissions/kvc_v4/README.md` and `submissions/kvtc2_e30/README.md`. It does not import or change anything under `framework/`.
+
+**Latest:** `submissions/kvtc2_e30` (official 28.51× / 99.61). Its README explains the method (Traditional Chinese). The official grader feeds the question only after `decompress()`, so evaluate with `harness/qa_eval.py` (qa-split). The question-in-prefill results of `run_eval.py` / `team_bench.py` over-rate every question-window eviction method.
 
 All results are **local**: an independent decoder and our own data. They are not official scores.
 
@@ -16,6 +18,11 @@ All results are **local**: an independent decoder and our own data. They are not
 | `harness/sweep_std.py` | Compares several settings of a std-style compressor with one prefill per sample; `--tf` uses a teacher-forced proxy (NLL increase of the uncompressed answer), which is fast and much less noisy than generation |
 | `harness/test_std.py`, `harness/test_codec.py` | Model-free unit tests |
 | `harness/make_data.py`, `harness/make_assets.py` | Build the dev/heldout sets (RULER-style + LongBench, 4k–16k tokens) and `assets.pt` (per-head key/value means) |
+| `harness/make_qa_data.py` | Splits items into context and question (`--from data/heldout.jsonl`) for the qa-split protocol |
+| `harness/qa_eval.py` | qa-split evaluation, the official protocol: only the context is prefilled and compressed; the question and the uncompressed answer are teacher-forced after `decompress()` (dNLL, argmax disagreements), `--gen` also generates and scores. Several codecs share one prefill per sample |
+| `kvtc2/compress.py` | Development version of kvtc2_e30, every setting read from `KVT2_*` environment variables (needs `kvtc2/assets.pt` = `submissions/kvtc2_e30/assets.pt`) |
+| `harness/make_kvtc2_sub.py` | Builds a submission folder from `kvtc2/compress.py` with the settings baked in, and checks the imports |
+| `harness/make_kvtc2_wv.py` | Optional V-component weights from `W_o` (not used by kvtc2_e30) |
 
 ## Usage
 
