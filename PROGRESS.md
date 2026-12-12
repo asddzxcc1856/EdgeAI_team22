@@ -476,3 +476,14 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   Enc==dec bit-exact; payload differs from tcpa by float rounding only (rel 1e-5). 10 longest test samples:
   10/10 at 74.9×, max 30.6 s (sub12/tcpa on cp14: max 50.3 s).
 - submissions/sub12b_tcpb_am20_b136 = tcpb with sub12's settings; hard/dev/test + cross-process check queued.
+
+## 12-12 16:15 CST — sub12b validated (est. 95.6); union selection +7 at 16% keep; per-head bits help
+- sub12b (tcpb build of sub12, 74.0×): hard 93.5 · dev 98.9 · test 96.5 → estimate 95.6. Same-GPU cross-process
+  decode bit-identical. Three hard runs of the 20%/b136 config: 92.4 / 91.2 / 93.5 (mean 92.4 → est ≈ 95).
+  → recommended upload (faster and leaner than sub12, same quality).
+- tcpa hard (110): union 16% b136 91.5 @ 88.8× (KVzip 84.4 @ 91.6×); union 16% K144/V112 89.6 @ 94.2×; union 18%
+  K144/V112 87.4 @ 84.6× (noise); union 20% b136 92.1 @ 72.3×.
+- tc b192 + AM (selection agent): HEAD_BITS v 87.5, kv 86.0, k 82.2 vs 80.7; union + kv 89.9 vs union 88.2.
+  tc 4-bit union + SELFQ 94.1 vs 90.9.
+- Next: tcpb + union 16% (b136, K144/V112) hard/dev/test → candidate ≈ 89–94×; tcpc = tcpb + HEAD_BITS (coding agent).
+- All workers had exited on the 1-h idle limit while the queue was empty; restarted (idle limit now 4 h).
