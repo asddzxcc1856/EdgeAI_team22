@@ -659,3 +659,8 @@ run via tools/run_team_bench.py (worker script job, team_main worktree). Summary
   = tcpe + MASS (learnable β in AM, rounded to multiplicities, stored per kept vector, decoder repeats).
 - Selection agent: diagnose/fix the 7% selection tail (option-only tcpe variants, tag "s").
 - Baseline queued: tcpe__un64am07k144v112hbkv on hard (~190×).
+
+## 12-13 01:00 CST — 7% keep at K144/V112: 190× / 71.3 (45 common) — cwe/qa_2 collapse
+- vs tcpc 15% K96/V64 153× / 81.2, 15% K112/V80 129× / 93.8, sub16 99.5× / 103.6 (same 45). Early 12-sample reading
+  (85.4) did not hold. Tail: cwe 3.1 vs 6.4, qa_2 3.0 vs 6.0, multivalue 7.75 vs 10, fwe 12.7 vs 15.
+- cwe/fwe are frequency tasks → per-key multiplicity (MASS) is aimed exactly there; told both agents.
